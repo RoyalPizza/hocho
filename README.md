@@ -12,7 +12,7 @@ A hocho (包丁) is a Japanese kitchen knife: one sharp tool for one job.
 
 ## Features
 
-- One exe of about 1.4 MB. No CPU use while idle.
+- One exe of about 1.5 MB. No CPU use while idle.
 - Its own lexer, parser and symbol index for C and C++: colouring, folding, go to definition,
   autocomplete and parameter hints. No language server and no compile database.
 - Knows Windows' own API too: the headers a project includes are read from the installed Windows
@@ -48,7 +48,7 @@ Measured in a release build on one desktop PC. Key presses are from the key to t
 
 ## Status
 
-Version 0.1.0: everything planned for the first version works, but it is new and little used. See
+Version 0.2.0: everything planned for the first version works, but it is new and little used. See
 [Tasks](docs/TASKS.md).
 
 ## Download
