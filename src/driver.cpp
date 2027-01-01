@@ -6,6 +6,12 @@
 
 #include "imgui.h"
 
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+#include <psapi.h>
+
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
@@ -28,6 +34,12 @@ struct Driver
     std::string report;
     int failures = 0;
     bool is_finished = false;
+
+    std::string measured;             // the name of what is being timed, or empty
+    std::vector<double> input_frames; // ms, of frames that got input
+    double longest_frame = 0.0;       // of all of them
+    double busy_time = 0.0;
+    bool has_input = false; // in this frame
 };
 
 static Driver driver;
@@ -36,6 +48,7 @@ static void run_line(AppState& state, const std::string& line);
 static void press(const std::string& chord);
 static ImGuiKey key_from_name(const std::string& name);
 static void click(const std::string& arguments, bool is_ctrl);
+static void report_measured();
 static void expect(AppState& state, const std::string& arguments);
 static std::string fact(AppState& state, const std::string& what, const std::string& value);
 static void split_word(const std::string& text, std::string& word, std::string& rest);
@@ -69,6 +82,7 @@ bool driver_start(const std::string& script, const std::string& report)
 void driver_update(AppState& state)
 {
     ImGuiIO& io = ImGui::GetIO();
+    driver.has_input = false;
     if (!driver.keys_down.empty())
     {
         for (ImGuiKey key : driver.keys_down)
@@ -90,6 +104,7 @@ void driver_update(AppState& state)
             len++;
         }
         io.AddInputCharactersUTF8(driver.typing.substr(0, len).c_str());
+        driver.has_input = true;
         driver.typing.erase(0, len);
         driver.wait = driver.typing.empty() ? FRAMES_AFTER_INPUT : 0;
         return;
@@ -130,6 +145,20 @@ void driver_update(AppState& state)
         driver.report += "\n";
     }
     run_line(state, driver.lines[driver.next++]);
+}
+
+void driver_add_frame(double milliseconds)
+{
+    if (driver.measured.empty())
+    {
+        return;
+    }
+    if (driver.has_input)
+    {
+        driver.input_frames.push_back(milliseconds);
+    }
+    driver.longest_frame = std::max(driver.longest_frame, milliseconds);
+    driver.busy_time += milliseconds;
 }
 
 std::string driver_take_shot()
@@ -211,6 +240,47 @@ static void run_line(AppState& state, const std::string& line)
         files_write(files_absolute("", path), text + "\n");
         app_on_activate(state);
     }
+    else if (command == "line")
+    {
+        const Document* document = app_active_document(state);
+        Request request;
+        request.kind = RequestKind::OPEN;
+        request.path = document != nullptr ? document->path : "";
+        request.line = atoi(rest.c_str()) - 1;
+        state.requests.push_back(request);
+    }
+    else if (command == "repeat")
+    {
+        std::string count;
+        std::string repeated;
+        split_word(rest, count, repeated);
+        driver.lines.insert(driver.lines.begin() + (long long)driver.next,
+                            (size_t)atoi(count.c_str()), repeated);
+        driver.wait = 0;
+    }
+    else if (command == "measure")
+    {
+        driver.measured = rest;
+        driver.input_frames.clear();
+        driver.longest_frame = 0.0;
+        driver.busy_time = 0.0;
+    }
+    else if (command == "done")
+    {
+        report_measured();
+    }
+    else if (command == "memory")
+    {
+        PROCESS_MEMORY_COUNTERS_EX memory = {};
+        GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&memory,
+                             sizeof(memory));
+        DWORD handles = 0;
+        GetProcessHandleCount(GetCurrentProcess(), &handles);
+        char line_text[200];
+        snprintf(line_text, sizeof(line_text), "memory|%s|%.1f|%lu\n", rest.c_str(),
+                 (double)memory.PrivateUsage / 1e6, handles);
+        driver.report += line_text;
+    }
     else if (command == "expect")
     {
         expect(state, rest);
@@ -238,6 +308,7 @@ static void press(const std::string& chord)
             return;
         }
         io.AddKeyEvent(key, true);
+        driver.has_input = true;
         driver.keys_down.push_back(key);
         start = plus + 1;
     }
@@ -292,7 +363,23 @@ static void click(const std::string& arguments, bool is_ctrl)
         driver.keys_down.push_back(ImGuiMod_Ctrl);
     }
     io.AddMouseButtonEvent(0, true);
+    driver.has_input = true;
     driver.is_mouse_down = true;
+}
+
+// Write "time|name|presses|typical|95%|longest press|longest frame|all work", in ms.
+static void report_measured()
+{
+    std::vector<double>& frames = driver.input_frames;
+    std::sort(frames.begin(), frames.end());
+    size_t count = frames.size();
+    char text[300];
+    snprintf(text, sizeof(text), "time|%s|%d|%.3f|%.3f|%.3f|%.3f|%.1f\n", driver.measured.c_str(),
+             (int)count, count > 0 ? frames[count / 2] : 0.0,
+             count > 0 ? frames[count * 95 / 100] : 0.0, count > 0 ? frames.back() : 0.0,
+             driver.longest_frame, driver.busy_time);
+    driver.report += text;
+    driver.measured.clear();
 }
 
 static void expect(AppState& state, const std::string& arguments)
@@ -353,6 +440,10 @@ static std::string fact(AppState& state, const std::string& what, const std::str
         return picker.kind == PickerKind::FILES ? files_name(state.files[(size_t)item].path)
                                                 : picker.places[(size_t)item].signature;
     }
+    if (what == "rows")
+    {
+        return std::to_string(state.tree_rows.size());
+    }
     if (document == nullptr)
     {
         return "no file";
@@ -375,6 +466,10 @@ static std::string fact(AppState& state, const std::string& what, const std::str
     {
         std::string scratch;
         return std::string(text_buffer_line(document->buffer, line, scratch));
+    }
+    if (what == "lines")
+    {
+        return std::to_string(text_buffer_line_count(document->buffer));
     }
     if (what == "modified")
     {

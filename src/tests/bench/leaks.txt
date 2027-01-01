@@ -1,0 +1,10 @@
+open {data}/files1000/files1000.hocho
+settle
+open {copy}/tenthousand.cpp
+settle
+key ctrl+end
+memory before
+repeat 300 type abc
+repeat 300 key ctrl+z
+settle
+memory after typing and undoing

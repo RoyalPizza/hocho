@@ -20,6 +20,7 @@ constexpr int MAX_SEARCH_HITS = 20000;
 constexpr size_t MAX_OUTPUT_LINES = 100000;
 constexpr size_t MAX_HISTORY = 200;
 constexpr size_t MAX_PANES = 4;
+constexpr size_t MAX_OPEN_ROOTS = 4; // folders
 
 static double now_ms();
 static void open_project(AppState& state, const std::string& path);
@@ -27,7 +28,10 @@ static void remember_project(AppState& state);
 static void rescan_project(AppState& state);
 static void apply_file_list(AppState& state, std::vector<FileEntry>& entries);
 static void build_tree(AppState& state);
-static int find_child(AppState& state, const std::vector<int>& children, const std::string& name);
+static void add_child(AppState& state, int parent, int child);
+static void list_tree_rows(AppState& state);
+static void add_tree_rows(AppState& state, const std::vector<int>& nodes, int depth);
+static const char* file_badge(const std::string& extension);
 static void apply_parse(AppState& state, JobResult& result);
 static void apply_search(AppState& state, JobResult& result);
 static void request_parses(AppState& state);
@@ -284,6 +288,12 @@ std::string app_short_path(const AppState& state, const std::string& path)
     return is_inside ? path.substr(directory.size() + 1) : path;
 }
 
+void app_toggle_folder(AppState& state, int node)
+{
+    state.tree[(size_t)node].is_open = !state.tree[(size_t)node].is_open;
+    list_tree_rows(state);
+}
+
 void app_set_status(AppState& state, const std::string& status, bool is_error)
 {
     state.status = status;
@@ -325,6 +335,10 @@ static void open_project(AppState& state, const std::string& path)
     {
         remember_project(state);
         symbol_index_clear(state.index);
+        state.files.clear();
+        state.tree.clear();
+        state.tree_roots.clear();
+        state.tree_rows.clear();
         for (Document* document : state.documents)
         {
             document->parsed_version = -1; // put them in the new index
@@ -458,11 +472,22 @@ static void apply_file_list(AppState& state, std::vector<FileEntry>& entries)
     }
 }
 
-// Folders before files. state.files is sorted, so the rest already is.
+// state.files is sorted, so the list is too. Folders that were open stay open.
 static void build_tree(AppState& state)
 {
+    std::unordered_map<std::string, bool> open_folders;
+    bool is_first = state.tree.empty();
+    for (const TreeNode& node : state.tree)
+    {
+        if (node.path.empty())
+        {
+            open_folders[node.folder] = node.is_open;
+        }
+    }
+
     state.tree.clear();
     state.tree_roots.clear();
+    std::unordered_map<std::string, int> folders;
     for (const FileEntry& entry : state.files)
     {
         std::string path = app_short_path(state, entry.path);
@@ -471,38 +496,100 @@ static void build_tree(AppState& state)
         size_t slash = path.find('\\');
         while (slash != std::string::npos)
         {
-            std::string name = path.substr(start, slash - start);
-            const std::vector<int>& children =
-                parent < 0 ? state.tree_roots : state.tree[(size_t)parent].children;
-            int child = find_child(state, children, name);
+            std::string folder = path.substr(0, slash);
+            auto found = folders.find(folder);
+            int child = found != folders.end() ? found->second : -1;
             if (child < 0)
             {
                 child = (int)state.tree.size();
-                state.tree.push_back({ name, "", {} });
-                (parent < 0 ? state.tree_roots : state.tree[(size_t)parent].children)
-                    .push_back(child);
+                folders[folder] = child;
+                TreeNode node;
+                node.name = path.substr(start, slash - start);
+                node.folder = folder;
+                node.is_open = open_folders[folder];
+                state.tree.push_back(node);
+                add_child(state, parent, child);
             }
             parent = child;
             start = slash + 1;
             slash = path.find('\\', start);
         }
-        int leaf = (int)state.tree.size();
-        state.tree.push_back({ path.substr(start), entry.path, {} });
-        (parent < 0 ? state.tree_roots : state.tree[(size_t)parent].children).push_back(leaf);
+        TreeNode leaf;
+        leaf.path = entry.path;
+        leaf.name = path.substr(start);
+        leaf.badge = file_badge(files_extension(leaf.name));
+        if (!leaf.badge.empty())
+        {
+            leaf.name.resize(leaf.name.find_last_of('.'));
+        }
+        state.tree.push_back(leaf);
+        add_child(state, parent, (int)state.tree.size() - 1);
+    }
+
+    // A new project starts with its top folders open, if there are only a few
+    if (is_first && state.tree_roots.size() <= MAX_OPEN_ROOTS)
+    {
+        for (int root : state.tree_roots)
+        {
+            state.tree[(size_t)root].is_open = true;
+        }
+    }
+    list_tree_rows(state);
+}
+
+static void add_child(AppState& state, int parent, int child)
+{
+    (parent < 0 ? state.tree_roots : state.tree[(size_t)parent].children).push_back(child);
+}
+
+static void list_tree_rows(AppState& state)
+{
+    state.tree_rows.clear();
+    add_tree_rows(state, state.tree_roots, 0);
+}
+
+// Folders before files.
+static void add_tree_rows(AppState& state, const std::vector<int>& nodes, int depth)
+{
+    for (int i : nodes)
+    {
+        const TreeNode& node = state.tree[(size_t)i];
+        if (node.path.empty())
+        {
+            state.tree_rows.push_back({ i, depth });
+            if (node.is_open)
+            {
+                add_tree_rows(state, node.children, depth + 1);
+            }
+        }
+    }
+    for (int i : nodes)
+    {
+        if (!state.tree[(size_t)i].path.empty())
+        {
+            state.tree_rows.push_back({ i, depth });
+        }
     }
 }
 
-static int find_child(AppState& state, const std::vector<int>& children, const std::string& name)
+static const char* file_badge(const std::string& extension)
 {
-    for (int child : children)
+    struct Badge
     {
-        const TreeNode& node = state.tree[(size_t)child];
-        if (node.path.empty() && node.name == name)
+        const char* extension;
+        const char* text;
+    };
+    constexpr Badge BADGES[] = { { "c", "C" },    { "h", "H" },     { "cpp", "C++" },
+                                 { "cc", "C++" }, { "cxx", "C++" }, { "hpp", "H++" },
+                                 { "hh", "H++" }, { "hxx", "H++" } };
+    for (const Badge& badge : BADGES)
+    {
+        if (extension == badge.extension)
         {
-            return child;
+            return badge.text;
         }
     }
-    return -1;
+    return "";
 }
 
 static void apply_parse(AppState& state, JobResult& result)

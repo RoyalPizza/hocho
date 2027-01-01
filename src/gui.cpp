@@ -20,6 +20,12 @@ constexpr float PICKER_WIDTH = 680.0f;
 constexpr int PICKER_ROWS = 14;
 constexpr int MAX_PICKER_ITEMS = 200;
 constexpr int MAX_MATCHES = 100000;
+constexpr float TREE_ROW_SPACE = 6.0f; // above and below a file name together
+constexpr float TREE_INDENT = 14.0f;
+constexpr float BADGE_WIDTH = 27.0f;
+constexpr float BADGE_HEIGHT = 15.0f;
+constexpr float BADGE_FONT_SIZE = 12.0f;
+constexpr ImU32 BADGE_FILL_ALPHA = 42;
 
 static float scaled(float size);
 static Request& push_request(AppState& state, RequestKind kind);
@@ -29,7 +35,9 @@ static void draw_body(AppState& state, ImVec2 size);
 static void draw_splitter(const char* id, ImVec2 size, bool is_vertical, float& value,
                           float direction);
 static void draw_tree(AppState& state);
-static void draw_tree_nodes(AppState& state, const std::vector<int>& nodes);
+static void draw_arrow(ImDrawList* draw, ImVec2 center, bool is_open);
+static void draw_folder(ImDrawList* draw, ImVec2 left, bool is_open);
+static void draw_badge(ImDrawList* draw, ImVec2 left, const std::string& badge);
 static void draw_panes(AppState& state, ImVec2 size);
 static void draw_pane(AppState& state, int index);
 static void draw_welcome(AppState& state);
@@ -449,7 +457,7 @@ static void draw_body(AppState& state, ImVec2 size)
     {
         float max_width = std::max(size.x - scaled(MIN_CODE_SIZE), scaled(MIN_TREE_WIDTH));
         tree_width = std::clamp(scaled(settings.tree_width), scaled(MIN_TREE_WIDTH), max_width);
-        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(scaled(8.0f), scaled(8.0f)));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, scaled(4.0f)));
         ImGui::BeginChild("##tree", ImVec2(tree_width, size.y),
                           ImGuiChildFlags_AlwaysUseWindowPadding);
         ImGui::PopStyleVar();
@@ -505,52 +513,161 @@ static void draw_splitter(const char* id, ImVec2 size, bool is_vertical, float& 
     }
 }
 
+// Our own rows, not Dear ImGui's: only the visible ones are drawn, however many files there are.
 static void draw_tree(AppState& state)
 {
-    ImGui::TextDisabled("%s", state.project.name.c_str());
-    ImGui::Dummy(ImVec2(0.0f, scaled(4.0f)));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(0.0f, scaled(2.0f)));
-    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(scaled(4.0f), scaled(2.0f)));
-    ImGui::PushStyleVar(ImGuiStyleVar_IndentSpacing, scaled(14.0f));
-    draw_tree_nodes(state, state.tree_roots);
-    ImGui::PopStyleVar(3);
+    const ThemeColors& colors = theme_colors();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    float row_height = floorf(ImGui::GetTextLineHeight() + scaled(TREE_ROW_SPACE));
+    float indent = scaled(TREE_INDENT);
+    float padding = scaled(8.0f);
+    const Document* active = app_active_document(state);
+    int toggled = -1;
+
+    ImVec2 title = ImGui::GetCursorScreenPos();
+    float width = ImGui::GetContentRegionAvail().x;
+    ImGui::Dummy(ImVec2(width, row_height + scaled(4.0f)));
+    draw->AddText(ImVec2(title.x + padding, title.y + scaled(TREE_ROW_SPACE) / 2.0f),
+                  colors.text_dim, state.project.name.c_str());
+
+    ImGui::BeginChild("##rows");
+    draw = ImGui::GetWindowDrawList();
+    width = ImGui::GetContentRegionAvail().x;
+    ImGuiListClipper clipper;
+    clipper.Begin((int)state.tree_rows.size(), row_height);
+    while (clipper.Step())
+    {
+        for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
+        {
+            const TreeRow& row = state.tree_rows[(size_t)i];
+            const TreeNode& node = state.tree[(size_t)row.node];
+            bool is_folder = node.path.empty();
+            ImVec2 min = ImGui::GetCursorScreenPos();
+            ImVec2 max(min.x + width, min.y + row_height);
+            ImGui::PushID(i);
+            bool is_clicked = ImGui::InvisibleButton("##row", ImVec2(width, row_height));
+            bool is_hovered = ImGui::IsItemHovered();
+            bool is_active = active != nullptr && active->path == node.path;
+            ImVec2 box(min.x + scaled(4.0f), min.y + scaled(1.0f));
+            ImVec2 box_end(max.x - scaled(4.0f), max.y - scaled(1.0f));
+            if (is_active || is_hovered)
+            {
+                draw->AddRectFilled(box, box_end, colors.row_hover, scaled(4.0f));
+            }
+            if (is_active)
+            {
+                draw->AddRectFilled(box, ImVec2(box.x + scaled(3.0f), box_end.y), colors.accent,
+                                    scaled(1.5f));
+            }
+
+            // A faint line down from each open folder this is in
+            for (int level = 0; level < row.depth; level++)
+            {
+                float line_x = floorf(min.x + padding + ((float)level + 0.5f) * indent) + 0.5f;
+                draw->AddLine(ImVec2(line_x, min.y), ImVec2(line_x, max.y), colors.border);
+            }
+
+            float x = min.x + padding + (float)row.depth * indent;
+            float middle = (min.y + max.y) / 2.0f;
+            draw->PushClipRect(min, box_end, true);
+            if (is_folder)
+            {
+                draw_arrow(draw, ImVec2(x + indent / 2.0f, middle), node.is_open);
+                draw_folder(draw, ImVec2(x + indent + scaled(2.0f), middle), node.is_open);
+            }
+            else
+            {
+                draw_badge(draw, ImVec2(x, middle), node.badge);
+            }
+            float text_x = x + (is_folder ? indent + scaled(25.0f) : scaled(BADGE_WIDTH + 7.0f));
+            draw->AddText(
+                ImVec2(floorf(text_x), floorf(middle - ImGui::GetTextLineHeight() / 2.0f)),
+                colors.text, node.name.c_str());
+            draw->PopClipRect();
+            if (is_hovered && !is_folder)
+            {
+                ImGui::SetItemTooltip("%s", app_short_path(state, node.path).c_str());
+            }
+            ImGui::PopID();
+            if (is_clicked && is_folder)
+            {
+                toggled = row.node;
+            }
+            else if (is_clicked)
+            {
+                push_request(state, RequestKind::OPEN).path = node.path;
+            }
+        }
+    }
+    ImGui::EndChild();
+    if (toggled >= 0)
+    {
+        app_toggle_folder(state, toggled);
+    }
 }
 
-static void draw_tree_nodes(AppState& state, const std::vector<int>& nodes)
+static void draw_arrow(ImDrawList* draw, ImVec2 center, bool is_open)
 {
-    const Document* active = app_active_document(state);
-    for (int i : nodes)
+    float size = scaled(3.5f);
+    ImU32 color = theme_colors().text_dim;
+    ImVec2 points[3] = { ImVec2(center.x - size / 2.0f, center.y - size),
+                         ImVec2(center.x + size / 2.0f, center.y),
+                         ImVec2(center.x - size / 2.0f, center.y + size) };
+    if (is_open)
     {
-        const TreeNode& node = state.tree[(size_t)i];
-        if (!node.path.empty())
-        {
-            continue;
-        }
-        bool is_root = &nodes == &state.tree_roots;
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_SpanAvailWidth;
-        flags |= is_root && nodes.size() <= 4 ? ImGuiTreeNodeFlags_DefaultOpen : 0;
-        if (ImGui::TreeNodeEx(node.name.c_str(), flags))
-        {
-            draw_tree_nodes(state, node.children);
-            ImGui::TreePop();
-        }
+        points[0] = ImVec2(center.x - size, center.y - size / 2.0f);
+        points[1] = ImVec2(center.x, center.y + size / 2.0f);
+        points[2] = ImVec2(center.x + size, center.y - size / 2.0f);
     }
-    for (int i : nodes)
+    draw->AddPolyline(points, 3, color, 0, scaled(1.5f));
+}
+
+// A folder with its tab; an open one shows its front tipped forward.
+static void draw_folder(ImDrawList* draw, ImVec2 left, bool is_open)
+{
+    const ThemeColors& colors = theme_colors();
+    float unit = scaled(1.0f);
+    ImVec2 top(floorf(left.x), floorf(left.y - 6.0f * unit));
+    ImU32 back = is_open ? colors.folder_dark : colors.folder;
+    draw->AddRectFilled(top, ImVec2(top.x + 7.0f * unit, top.y + 4.0f * unit), back, 1.5f * unit);
+    draw->AddRectFilled(ImVec2(top.x, top.y + 2.0f * unit),
+                        ImVec2(top.x + 15.0f * unit, top.y + 12.0f * unit), back, 1.5f * unit);
+    if (is_open)
     {
-        const TreeNode& node = state.tree[(size_t)i];
-        if (node.path.empty())
-        {
-            continue;
-        }
-        ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_SpanAvailWidth |
-                                   ImGuiTreeNodeFlags_NoTreePushOnOpen;
-        flags |= active != nullptr && active->path == node.path ? ImGuiTreeNodeFlags_Selected : 0;
-        ImGui::TreeNodeEx(node.name.c_str(), flags);
-        if (ImGui::IsItemClicked())
-        {
-            push_request(state, RequestKind::OPEN).path = node.path;
-        }
+        draw->AddQuadFilled(ImVec2(top.x + 3.0f * unit, top.y + 5.0f * unit),
+                            ImVec2(top.x + 18.0f * unit, top.y + 5.0f * unit),
+                            ImVec2(top.x + 15.0f * unit, top.y + 12.0f * unit),
+                            ImVec2(top.x, top.y + 12.0f * unit), colors.folder);
     }
+}
+
+// The kind of file, as a small label: C and C++ in one colour each, headers in others. Other
+// files get a sheet of paper.
+static void draw_badge(ImDrawList* draw, ImVec2 left, const std::string& badge)
+{
+    const ThemeColors& colors = theme_colors();
+    ImVec2 min(floorf(left.x), floorf(left.y - scaled(BADGE_HEIGHT) / 2.0f));
+    ImVec2 max(min.x + floorf(scaled(BADGE_WIDTH)), min.y + floorf(scaled(BADGE_HEIGHT)));
+    if (badge.empty())
+    {
+        float middle = (min.x + max.x) / 2.0f;
+        draw->AddRect(ImVec2(middle - scaled(5.0f), min.y), ImVec2(middle + scaled(5.0f), max.y),
+                      colors.text_dim, scaled(1.5f), 0, scaled(1.0f));
+        return;
+    }
+    ImU32 color = badge == "C"     ? colors.type
+                  : badge == "C++" ? colors.keyword
+                  : badge == "H"   ? colors.number
+                                   : colors.macro;
+    ImU32 fill = (color & 0x00FFFFFF) | (BADGE_FILL_ALPHA << IM_COL32_A_SHIFT);
+    draw->AddRectFilled(min, max, fill, scaled(3.0f));
+    ImFont* font = ImGui::GetFont();
+    float size = scaled(BADGE_FONT_SIZE);
+    ImVec2 text = font->CalcTextSizeA(size, FLT_MAX, 0.0f, badge.c_str());
+    draw->AddText(
+        font, size,
+        ImVec2(floorf((min.x + max.x - text.x) / 2.0f), floorf((min.y + max.y - text.y) / 2.0f)),
+        color, badge.c_str());
 }
 
 static void draw_panes(AppState& state, ImVec2 size)

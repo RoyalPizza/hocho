@@ -165,6 +165,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
             app_on_activate(state);
         }
 
+        double frame_start = now_ms();
         app_update(state);
         handle_window_changes();
         if (window.is_device_lost)
@@ -186,7 +187,6 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
             apply_theme(state.settings.theme);
         }
 
-        double frame_start = now_ms();
         ImGui_ImplDX11_NewFrame();
         ImGui_ImplWin32_NewFrame();
 #ifdef HOCHO_TOOLS
@@ -236,11 +236,15 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
             }
         }
 #endif
+        double drawn = now_ms();
         present(!is_driven && !is_profiled);
+        double shown = now_ms();
         app_handle_requests(state);
         update_title(state, title);
         active_frames = state.requests.empty() ? std::max(active_frames - 1, 0) : ACTIVE_FRAMES;
-        (void)frame_start;
+#ifdef HOCHO_TOOLS
+        driver_add_frame(now_ms() - frame_start - (shown - drawn));
+#endif
     }
 
     int exit_code = 0;

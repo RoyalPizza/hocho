@@ -1,0 +1,17 @@
+measure open
+open {data}/oneline.cpp
+settle
+done
+measure type at the start
+key ctrl+home
+type abc abc abc 
+done
+measure go to the end
+key end
+done
+measure type at the end
+type abc abc abc 
+done
+measure move at the end
+repeat 20 key left
+done

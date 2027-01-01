@@ -204,6 +204,9 @@ void theme_apply(Theme theme, float dpi_scale)
     colors.text_dim = mix_u32(palette.text_disabled, palette.text_disabled, 0.0f);
     colors.border = mix_u32(palette.border, palette.border, 0.0f);
     colors.panel = mix_u32(palette.panel, palette.panel, 0.0f);
+    colors.row_hover = mix_u32(palette.panel, palette.frame_hover, 0.6f);
+    colors.folder = mix_u32(palette.panel, palette.warning, 0.75f);
+    colors.folder_dark = mix_u32(palette.panel, palette.warning, 0.45f);
     colors.accent = colors.cursor;
     colors.error = mix_u32(palette.error, palette.error, 0.0f);
     colors.warning = mix_u32(palette.warning, palette.warning, 0.0f);

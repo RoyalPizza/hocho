@@ -1,0 +1,31 @@
+open {copy}/tenthousand.cpp
+settle
+measure type at the top
+line 30
+key end
+key enter
+type int counter = player_health + 42; counter += 1; 
+done
+measure type in the middle
+line 5000
+key end
+key enter
+type int counter = player_health + 42; counter += 1; 
+done
+measure page down
+repeat 60 key pagedown
+done
+measure arrow down
+repeat 60 key down
+done
+measure select all and copy
+key ctrl+a
+key ctrl+c
+done
+measure paste ten thousand lines
+key ctrl+end
+key ctrl+v
+done
+measure undo it
+key ctrl+z
+done

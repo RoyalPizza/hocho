@@ -1,0 +1,82 @@
+memory at start
+measure open a million lines
+open {copy}/million.cpp
+settle
+done
+expect lines 1000001
+memory with a million lines open
+measure type at the top
+key ctrl+home
+type int counter = player_health + 42; 
+done
+measure type in the middle
+line 500000
+key end
+key enter
+type int counter = player_health + 42; 
+done
+measure new lines in the middle
+repeat 20 key enter
+done
+measure erase in the middle
+repeat 20 key backspace
+done
+measure type at the end
+key ctrl+end
+type int counter = player_health + 42; 
+done
+settle
+measure page down
+line 300000
+repeat 40 key pagedown
+done
+measure jump to both ends
+key ctrl+home
+key ctrl+end
+key ctrl+home
+key ctrl+end
+done
+measure open a comment at the top
+key ctrl+home
+type /*
+key ctrl+end
+done
+measure and undo it
+key ctrl+z
+key ctrl+end
+done
+settle
+measure undo
+repeat 20 key ctrl+z
+done
+measure fold all
+key ctrl+m
+key o
+done
+measure move with all folded
+key ctrl+home
+repeat 30 key pagedown
+key ctrl+end
+repeat 30 key up
+done
+measure type with all folded
+type int folded = 1;
+done
+measure unfold all
+key ctrl+m
+key a
+done
+measure find while typing
+key ctrl+f
+type player_health
+done
+measure next match
+repeat 10 key enter
+key escape
+done
+measure save
+key ctrl+s
+settle
+done
+expect modified no
+memory at the end

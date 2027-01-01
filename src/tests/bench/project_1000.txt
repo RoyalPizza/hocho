@@ -1,0 +1,20 @@
+measure open the project
+open {data}/files1000/files1000.hocho
+settle
+done
+memory with the project open
+measure type a file name
+key ctrl+p
+type player_77
+key enter
+settle
+done
+measure type with suggestions
+key ctrl+end
+type void test() { player_enemy_ buffer_ frame_render_ sound
+done
+measure search while typing
+key ctrl+shift+f
+type delta
+settle
+done

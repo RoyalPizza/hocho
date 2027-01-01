@@ -126,9 +126,19 @@ struct BuildState
 // A folder or file in the list of project files.
 struct TreeNode
 {
-    std::string name;
-    std::string path; // empty for a folder
+    std::string name;   // as shown: C and C++ files without their extension
+    std::string path;   // empty for a folder
+    std::string badge;  // "C++", "H" and the like, or empty
+    std::string folder; // of a folder: its path in the project, to know it by
     std::vector<int> children;
+    bool is_open = false;
+};
+
+// A visible line of that list.
+struct TreeRow
+{
+    int node = 0;
+    int depth = 0;
 };
 
 enum class PickerKind
@@ -168,6 +178,7 @@ struct AppState
     std::vector<FileEntry> files; // of the project, by path
     std::vector<TreeNode> tree;
     std::vector<int> tree_roots;
+    std::vector<TreeRow> tree_rows; // what is visible with the folders open as they are
     SymbolIndex index;
 
     std::vector<Document*> documents; // from document_create
@@ -220,6 +231,9 @@ int app_next_modified(const AppState& state, int start);
 
 // A path relative to the project, if it's inside.
 std::string app_short_path(const AppState& state, const std::string& path);
+
+// Open or close a folder in the list of project files.
+void app_toggle_folder(AppState& state, int node);
 
 // Show a message in the status bar.
 void app_set_status(AppState& state, const std::string& status, bool is_error = false);
