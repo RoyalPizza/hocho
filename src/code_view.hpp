@@ -1,6 +1,7 @@
 #pragma once
 
 #include "document.hpp"
+#include "markdown_view.hpp"
 #include "resolver.hpp"
 #include "symbol_index.hpp"
 
@@ -55,6 +56,8 @@ struct CodeMap
 struct CodeView
 {
     int document_id = 0;
+    bool is_preview = false; // of markdown: shows preview instead of the text
+    MarkdownView preview;
     int cursor = 0;
     int anchor = 0;     // the other end of the selection; equal to cursor when there is none
     ImS64 scroll_y = 0; // in pixels

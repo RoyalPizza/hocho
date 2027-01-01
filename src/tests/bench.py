@@ -70,6 +70,8 @@ def make_data() -> None:
     (DATA / "tenthousand.cpp").write_text(code(2, 10_000), "utf-8")
     (DATA / "oneline.cpp").write_text("int a[] = {" + ", ".join(str(i) for i in range(700_000)) + "};\n",
                                       "utf-8")
+    part = (ROOT / "README.md").read_text("utf-8").replace("](docs/screenshots/main.png)", "](none.png)")
+    (DATA / "big.md").write_text("\n".join((part * 100).splitlines()[:10_000]), "utf-8")
     make_project("files1000", 1000, 300)
     make_project("files10000", 10000, 100)
     errors = [f"src\\file{i % 50}.cpp({i + 1}): error C2065: 'x{i}': undeclared identifier" for i in range(20_000)]

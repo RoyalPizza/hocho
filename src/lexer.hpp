@@ -19,6 +19,17 @@ enum class TokenKind : uint8_t
     COMMENT,
     DIRECTIVE, // # and its word, as in #define
     PUNCTUATION,
+
+    // Only in markdown
+    PLAIN,
+    HEADING,
+    BOLD,
+    ITALIC,
+    LINK,
+    CODE_TEXT,
+    QUOTE,
+    LIST_MARK,
+    MARK, // fences, rules and tags
 };
 
 struct Token

@@ -52,6 +52,11 @@ What and why is in [design.md](design.md). Each milestone ends with something us
 - [x] Title row with menus and build button, flat tabs, code map, icon
 - [x] Find bar, search results, file picker and welcome page redone
 
+## M7: Markdown
+
+- [x] Colours while editing
+- [x] Preview tab
+
 ## Later
 
 - [ ] The owner uses it for real work; fix what that turns up

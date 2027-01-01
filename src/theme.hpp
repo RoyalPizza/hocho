@@ -77,6 +77,15 @@ struct ThemeColors
     ImU32 directive = 0;
     ImU32 macro = 0;
     ImU32 punctuation = 0;
+
+    // Markdown
+    ImU32 heading = 0;
+    ImU32 bold = 0;
+    ImU32 italic = 0;
+    ImU32 link = 0;
+    ImU32 code_text = 0;
+    ImU32 quote = 0;
+    ImU32 list_mark = 0;
 };
 
 // The name for people, and the one in the settings file.

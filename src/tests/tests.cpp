@@ -3,6 +3,7 @@
 #include "files.hpp"
 #include "lexer.hpp"
 #include "log.hpp"
+#include "markdown.hpp"
 #include "parser.hpp"
 #include "project.hpp"
 #include "resolver.hpp"
@@ -31,6 +32,7 @@ static void test_search();
 static void test_build_output();
 static void test_project();
 static void test_files();
+static void test_markdown();
 
 int main()
 {
@@ -45,6 +47,7 @@ int main()
     test_build_output();
     test_project();
     test_files();
+    test_markdown();
     log_output("%d checks, %d failed", check_count, failure_count);
     return failure_count == 0 ? 0 : 1;
 }
@@ -309,7 +312,7 @@ static void test_index_random()
 // The tokens of a text as "kind:text|", with kinds as one letter.
 static std::string token_list(const std::string& text)
 {
-    constexpr char LETTERS[] = "iktnsc/#p";
+    constexpr char LETTERS[] = "iktnsc/#pwhbelcqmx";
     std::string list;
     std::vector<Token> tokens;
     LexState state;
@@ -705,4 +708,156 @@ static void test_files()
           "list: no temporary file is left");
     check(files_extension("a\\b.c\\d.HPP") == "hpp" && files_extension("a.b\\c").empty(),
           "extension");
+}
+
+// -------------------------------------------------------------------------
+
+// The blocks as text: "h1:Title|p:some *b:bold* text|" and so on.
+static std::string block_list(const std::string& text)
+{
+    std::vector<Block> blocks;
+    markdown_parse(text, blocks);
+    std::string list;
+    for (const Block& block : blocks)
+    {
+        list += std::string((size_t)block.quote, '>');
+        switch (block.kind)
+        {
+            case BlockKind::PARAGRAPH:
+                list += "p" + std::to_string(block.indent) + ":";
+                break;
+            case BlockKind::HEADING:
+                list += "h" + std::to_string(block.level) + ":";
+                break;
+            case BlockKind::LIST_ITEM:
+                list += "li" + std::to_string(block.indent);
+                list += block.number >= 0 ? "#" + std::to_string(block.number) : "";
+                list += block.task >= 0 ? "t" + std::to_string(block.task) : "";
+                list += ":";
+                break;
+            case BlockKind::CODE:
+                list += (block.is_cpp ? "cpp:" : "code:") + block.text;
+                break;
+            case BlockKind::RULE:
+                list += "rule";
+                break;
+            case BlockKind::TABLE_ROW:
+                list += "row:";
+                break;
+        }
+        std::vector<Span> spans = block.spans;
+        for (const Cell& cell : block.cells)
+        {
+            spans.insert(spans.end(), cell.spans.begin(), cell.spans.end());
+            spans.push_back({ cell.align == CellAlign::RIGHT ? ">," : ",", "", 0, 0 });
+        }
+        for (const Span& span : spans)
+        {
+            std::string style;
+            style += span.style & SPAN_BOLD ? "b" : "";
+            style += span.style & SPAN_ITALIC ? "i" : "";
+            style += span.style & SPAN_CODE ? "c" : "";
+            style += span.style & SPAN_STRIKE ? "s" : "";
+            style += span.style & SPAN_IMAGE ? "img" : "";
+            style += span.url.empty() ? "" : "(" + span.url + ")";
+            list += style.empty() ? span.text : "{" + style + " " + span.text + "}";
+        }
+        list += "|";
+    }
+    return list;
+}
+
+static void check_blocks(const std::string& text, const std::string& expected)
+{
+    std::string list = block_list(text);
+    check(list == expected, "markdown", list + "  expected  " + expected);
+}
+
+static void check_markdown_tokens(const std::string& text, const std::string& expected)
+{
+    constexpr char LETTERS[] = "iktnsc/#pwhbelcqmx";
+    std::string list;
+    std::vector<Token> tokens;
+    LexState state;
+    size_t position = 0;
+    while (position <= text.size())
+    {
+        size_t end = std::min(text.find('\n', position), text.size());
+        std::string line = text.substr(position, end - position);
+        tokens.clear();
+        state = markdown_line(line, state, tokens);
+        for (const Token& token : tokens)
+        {
+            list += LETTERS[(int)token.kind];
+            list += ":" + line.substr((size_t)token.start, (size_t)token.len) + "|";
+        }
+        position = end + 1;
+    }
+    check(list == expected, "markdown tokens", list + "  expected  " + expected);
+}
+
+static void test_markdown()
+{
+    check_blocks("# Title #\n\nOne\ntwo", "h1:Title|p0:One two|");
+    check_blocks("Title\n===\nSub\n---", "h1:Title|h2:Sub|");
+    check_blocks("a **b** *c* `d` ~~e~~ ***f***", "p0:a {b b} {i c} {c d} {s e} {bi f}|");
+    check_blocks("snake_case_name 2 * 3 * 4", "p0:snake_case_name 2 * 3 * 4|");
+    check_blocks("[a](b.md) ![c](d.png) https://x.y.", "p0:{(b.md) a} {img(d.png) c} "
+                                                       "{(https://x.y) https://x.y}.|");
+    check_blocks("[a][1]\n\n[1]: http://x", "p0:{(http://x) a}|");
+    check_blocks("- a\n- [x] b\n  - c\n\n  more\n1. d", "li1:a|li1t1:b|li2:c|p1:more|li1#1:d|");
+    check_blocks("- a\n  goes on\n\nafter", "li1:a goes on|p0:after|");
+    check_blocks("> a\n> b\n\n> > c", ">p0:a b|>>p0:c|");
+    check_blocks("```cpp\nint a;\n\n  b\n```\nx", "cpp:int a;\n\n  b\n|p0:x|");
+    check_blocks("~~~\n```\n~~~", "code:```\n|");
+    check_blocks("text\n\n    code\n\n    more\n\nend", "p0:text|code:code\n\nmore\n|p0:end|");
+    check_blocks("---\n***", "rule|rule|");
+    check_blocks("| a | b |\n| --- | --: |\n| `x|y` | 2 |\n\nz",
+                 "row:{b a},{b b}>,|row:{c x|y},2>,|p0:z|");
+    check_blocks("<img src=\"a.png\" alt=\"A\" width=\"96\"> <b>x</b> a &lt; b",
+                 "p0:{img(a.png) A} x a < b|");
+    check_blocks("<!-- gone\nstill -->\nhere", "p0:here|");
+    check_blocks("a  \nb\\\nc", "p0:a\nb\nc|");
+    check_blocks("```\nnever closed", "code:never closed\n|");
+    check_blocks("", "");
+
+    check_markdown_tokens("## Hi", "h:## Hi|");
+    check_markdown_tokens("a **b** `c` [d](e)", "w:a |b:**b**|w: |c:`c`|w: |l:[d](e)|");
+    check_markdown_tokens("- x\n> y", "m:- |w:x|q:>|q:y|");
+    check_markdown_tokens("```cpp\nint a; /*\n*/ b\n```\nz",
+                          "x:```cpp|t:int|i:a|p:;|/:/*|/:*/|i:b|x:```|w:z|");
+    check_markdown_tokens("```\n# x\n```", "x:```|c:# x|x:```|");
+
+    // Damaged text must not crash it
+    srand(4);
+    constexpr char JUNK[] = "*_`~[]()<>#-|>!\\\n\n  &:1.";
+    std::vector<Block> blocks;
+    std::vector<Token> tokens;
+    for (int round = 0; round < 3000; round++)
+    {
+        std::string text;
+        for (int i = rand() % 200; i > 0; i--)
+        {
+            text += rand() % 3 == 0 ? 'a' : JUNK[(size_t)rand() % (sizeof(JUNK) - 1)];
+        }
+        markdown_parse(text, blocks);
+        LexState state;
+        size_t position = 0;
+        while (position <= text.size())
+        {
+            size_t end = std::min(text.find('\n', position), text.size());
+            tokens.clear();
+            state = markdown_line(std::string_view(text).substr(position, end - position), state,
+                                  tokens);
+            int last = 0;
+            for (const Token& token : tokens)
+            {
+                check(token.start >= last && token.len > 0 &&
+                          token.start + token.len <= (int)(end - position),
+                      "tokens in order", text);
+                last = token.start + token.len;
+            }
+            position = end + 1;
+        }
+    }
 }

@@ -594,6 +594,15 @@ static bool is_in_text(const Scope& scope)
         case TokenKind::TYPE_KEYWORD:
         case TokenKind::NUMBER:
         case TokenKind::PUNCTUATION:
+        case TokenKind::PLAIN:
+        case TokenKind::HEADING:
+        case TokenKind::BOLD:
+        case TokenKind::ITALIC:
+        case TokenKind::LINK:
+        case TokenKind::CODE_TEXT:
+        case TokenKind::QUOTE:
+        case TokenKind::LIST_MARK:
+        case TokenKind::MARK:
             return false;
     }
     return false;

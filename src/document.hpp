@@ -57,6 +57,7 @@ struct Document
     size_t changes_applied = 0; // of buffer.changes
     std::string indent = "    ";
     bool is_code = false; // C or C++, going by its extension
+    bool is_markdown = false;
 
     std::vector<LexState> line_states; // how each line starts
     int valid_states = 1;              // how many of them are right
@@ -75,6 +76,14 @@ struct Document
     uint64_t write_time = 0;         // of the file when last read or written
     bool is_changed_on_disk = false; // and here too: the user has to choose
 };
+
+// Whether a file is C or C++, going by its extension.
+bool document_is_code(const std::string& path);
+
+// Whether lines have colours, and the tokens of one.
+bool document_has_colors(const Document& document);
+LexState document_lex(const Document& document, std::string_view line, LexState state,
+                      std::vector<Token>& tokens);
 
 // An empty document, and its end. Documents don't move in memory while views draw them.
 Document* document_create(int id);

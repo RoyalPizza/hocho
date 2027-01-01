@@ -21,7 +21,7 @@ Follow `D:\royal-git\dev-standards`. Read them there; don't copy them here, and 
 ## Scope
 
 - Performance comes first. Weigh every feature against startup time, typing latency and memory.
-- C and C++ only.
+- C and C++ only, and markdown for a project's own documents.
 - The C/C++ lexer, parser and symbol index are our own. Never use or suggest LLVM, clangd, libclang, tree-sitter or any other parser.
 - Parsing is new to the owner. Explain parser decisions in plain words, with small code examples.
 - No Visual Studio support: no `.sln` or `.vcxproj` reading, no project generation.

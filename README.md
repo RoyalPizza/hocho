@@ -19,6 +19,8 @@ A hocho (包丁) is a Japanese kitchen knife: one sharp tool for one job.
   SDK, for about 50 MB of memory.
 - Named build commands per project. Output appears as it is printed, errors can be clicked, and the
   last build's errors and warnings are underlined in the code.
+- Markdown too: colours while you edit, and a preview tab with tables, images and links that follows
+  as you type.
 - Go to a file by typing part of its name. Find in a file or the whole project, replace in a file.
 - Every kind of name has its own colour: types, functions, members, variables, enums, macros.
 - Optional map of the code instead of the scrollbar, with search results and errors marked on it
@@ -76,7 +78,7 @@ project*; it is a small text file:
 
 ```toml
 folders = ["src"]
-extensions = ["c", "cpp", "h", "hpp"]
+extensions = ["c", "cpp", "h", "hpp", "md"]
 
 [[command]]
 name = "Debug"
@@ -92,6 +94,7 @@ run = "build.bat"
 | Ctrl+click, Alt+Left | Go to a definition, go back |
 | Ctrl+M, O and Ctrl+M, A | Fold all, unfold all |
 | Ctrl+Space | Suggestions |
+| Ctrl+Shift+V | Preview a markdown file |
 
 Settings are in `%APPDATA%\Hocho\settings.toml`.
 

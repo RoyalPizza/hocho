@@ -38,6 +38,8 @@ enum class RequestKind
     GO_TO_DEFINITION, // offset, in the document with the id in view
     OPEN_INCLUDE,     // path as written
     GO_BACK,
+    PREVIEW,       // show the active markdown file as a page
+    OPEN_LINK,     // path: what a page links to
     RELOAD_THEIRS, // view: document id
     KEEP_MINE,
     QUIT,
@@ -219,7 +221,7 @@ struct AppState
     bool is_panel_shown = false;
     PanelTab panel_tab = PanelTab::OUTPUT;
     bool is_about_open = false;
-    std::string licenses; // of what Hocho is built with, for the About window
+    std::string licenses;       // of what Hocho is built with, for the About window
     bool is_fold_chord = false; // Ctrl+M was pressed; the next key decides
     bool is_theme_changed = false;
     bool is_quit = false;

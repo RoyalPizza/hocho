@@ -569,8 +569,8 @@ static void check_state(AppState& state)
                 break;
             }
             tokens.clear();
-            lex_state =
-                lexer_line(text_buffer_line(document->buffer, line, scratch), lex_state, tokens);
+            lex_state = document_lex(*document, text_buffer_line(document->buffer, line, scratch),
+                                     lex_state, tokens);
         }
         for (const HiddenLines& hidden : document_hidden(*document))
         {
@@ -664,6 +664,13 @@ static std::string fact(AppState& state, const std::string& what, const std::str
         int item = picker.items[(size_t)picker.selected];
         return picker.kind == PickerKind::FILES ? files_name(state.files[(size_t)item].path)
                                                 : picker.places[(size_t)item].signature;
+    }
+    if (what == "preview")
+    {
+        return view != nullptr && view->is_preview
+                   ? std::to_string(view->preview.page.pieces.size() > 0 ? 1 : 0) + " " +
+                         std::to_string(view->preview.page.links.size()) + " links"
+                   : "no";
     }
     if (what == "rows")
     {

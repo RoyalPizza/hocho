@@ -22,6 +22,7 @@ enum class Icon
     STOP,
     MATCH_CASE,
     WHOLE_WORD,
+    PREVIEW,
 };
 
 // A flat square button with an icon. Lit while is_on. Returns true when clicked.

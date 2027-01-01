@@ -1,6 +1,7 @@
 #include "document.hpp"
 
 #include "files.hpp"
+#include "markdown.hpp"
 
 #include <algorithm>
 
@@ -15,6 +16,26 @@ static LexState state_after(const Document& document, int line, LexState state,
                             std::vector<Token>& tokens, std::string& scratch);
 static int move_line(int line, const TextChange& change);
 static bool is_before(const Fold& a, const Fold& b);
+
+bool document_is_code(const std::string& path)
+{
+    std::string extension = files_extension(path);
+    return extension == "c" || extension == "cpp" || extension == "cc" || extension == "cxx" ||
+           extension == "h" || extension == "hpp" || extension == "hh" || extension == "hxx" ||
+           extension == "inl";
+}
+
+bool document_has_colors(const Document& document)
+{
+    return document.is_code || document.is_markdown;
+}
+
+LexState document_lex(const Document& document, std::string_view line, LexState state,
+                      std::vector<Token>& tokens)
+{
+    return document.is_markdown ? markdown_line(line, state, tokens)
+                                : lexer_line(line, state, tokens);
+}
 
 Document* document_create(int id)
 {
@@ -48,10 +69,9 @@ bool document_load(Document& document, const std::string& path, std::string& err
     document.path = path;
     document.name = files_name(path);
     document.write_time = write_time;
+    document.is_code = document_is_code(path);
     std::string extension = files_extension(path);
-    document.is_code = extension == "c" || extension == "cpp" || extension == "cc" ||
-                       extension == "cxx" || extension == "h" || extension == "hpp" ||
-                       extension == "hh" || extension == "hxx" || extension == "inl";
+    document.is_markdown = extension == "md" || extension == "markdown";
     text_buffer_load(document.buffer, content);
     document.line_states.assign((size_t)text_buffer_line_count(document.buffer), LexState{});
     document.valid_states = 1;
@@ -183,7 +203,7 @@ void document_update(Document& document)
 
 LexState document_line_state(Document& document, int line)
 {
-    if (line - document.valid_states > MAX_STATES_AT_ONCE)
+    if (document.is_code && line - document.valid_states > MAX_STATES_AT_ONCE)
     {
         return LexState{}; // the parser is reading the whole file, and brings them all
     }
@@ -429,7 +449,7 @@ static LexState state_after(const Document& document, int line, LexState state,
         return state;
     }
     tokens.clear();
-    return lexer_line(text_buffer_line(document.buffer, line, scratch), state, tokens);
+    return document_lex(document, text_buffer_line(document.buffer, line, scratch), state, tokens);
 }
 
 static int move_line(int line, const TextChange& change)

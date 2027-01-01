@@ -747,7 +747,7 @@ static void handle_keyboard(CodeView& view, Document& document, const Layout& la
     {
         code_view_cut(view, document);
     }
-    else if (is_ctrl && is_pressed(ImGuiKey_V))
+    else if (is_ctrl && !(is_shift && document.is_markdown) && is_pressed(ImGuiKey_V))
     {
         code_view_paste(view, document);
     }
@@ -1396,16 +1396,17 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
         }
         float y = layout.min.y + (float)((double)row * layout.line_height - (double)view.scroll_y);
         ImVec2 origin(layout.text_x - view.scroll_x, y);
-        LexState state = document.is_code ? document_line_state(document, line) : LexState{};
+        LexState state =
+            document_has_colors(document) ? document_line_state(document, line) : LexState{};
         std::string_view text = text_buffer_line(document.buffer, line, scratch);
         int line_start = text_buffer_line_start(document.buffer, line);
         int line_end = line_start + (int)text.size();
 
         tokens.clear();
-        bool is_plain = !document.is_code || text.size() > (size_t)MAX_LEXED_LINE;
+        bool is_plain = !document_has_colors(document) || text.size() > (size_t)MAX_LEXED_LINE;
         if (!is_plain)
         {
-            lexer_line(text, state, tokens);
+            document_lex(document, text, state, tokens);
         }
 
         // Behind the text
@@ -1750,9 +1751,9 @@ static void update_map(CodeView& view, Document& document, const Layout& layout,
             continue;
         }
         tokens.clear();
-        if (document.is_code)
+        if (document_has_colors(document))
         {
-            lexer_line(text, document_line_state(document, line), tokens);
+            document_lex(document, text, document_line_state(document, line), tokens);
         }
         else if (size_t start = text.find_first_not_of(" \t"); start != std::string_view::npos)
         {

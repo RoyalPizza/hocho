@@ -17,6 +17,7 @@ constexpr float TITLE_HEIGHT = 32.0f;
 constexpr float WINDOW_BUTTON_WIDTH = 46.0f;
 constexpr float POINT_SIZE = 1.76f; // of a font in Dear ImGui's measure, which is its line
 constexpr float STATUS_HEIGHT = 24.0f;
+constexpr float PREVIEW_FONT = 0.95f;
 constexpr float LIST_FONT = 0.9f;      // of the code's size, in output and results
 constexpr float SPLITTER_WIDTH = 4.0f; // at 100%
 constexpr float MIN_TREE_WIDTH = 120.0f;
@@ -42,6 +43,7 @@ static void draw_splitter(const char* id, ImVec2 size, bool is_vertical, float& 
 static void draw_tree(AppState& state);
 static void draw_panes(AppState& state, ImVec2 size);
 static void draw_pane(AppState& state, int index);
+static void draw_preview(AppState& state, int index, CodeView& view, const Document& document);
 static void draw_welcome(AppState& state);
 static void draw_find_bar(AppState& state, CodeView& view, Document& document);
 static void update_matches(FindBar& find, Document& document);
@@ -120,7 +122,7 @@ static void handle_shortcuts(AppState& state)
         bool is_fold = ImGui::IsKeyPressed(ImGuiKey_O, false);
         bool is_unfold = ImGui::IsKeyPressed(ImGuiKey_A, false);
         Document* document = app_active_document(state);
-        if (document != nullptr && (is_fold || is_unfold))
+        if (document != nullptr && !app_active_view(state)->is_preview && (is_fold || is_unfold))
         {
             document_fold_all(*document, is_fold);
             if (is_fold)
@@ -176,6 +178,10 @@ static void handle_shortcuts(AppState& state)
     {
         push_request(state, RequestKind::SAVE);
     }
+    else if (io.KeyShift && ImGui::IsKeyPressed(ImGuiKey_V, false))
+    {
+        push_request(state, RequestKind::PREVIEW);
+    }
     else if (ImGui::IsKeyPressed(ImGuiKey_P, false))
     {
         open_files(state);
@@ -196,7 +202,7 @@ static void open_files(AppState& state)
 
 static void open_find(AppState& state)
 {
-    if (app_active_document(state) == nullptr)
+    if (app_active_document(state) == nullptr || app_active_view(state)->is_preview)
     {
         return;
     }
@@ -240,6 +246,7 @@ static void draw_menu_bar(AppState& state)
     Document* document = app_active_document(state);
     CodeView* view = app_active_view(state);
     bool has_file = document != nullptr;
+    bool has_text = has_file && !view->is_preview;
     bool has_project = !state.project.path.empty();
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(scaled(10.0f), scaled(5.0f)));
     float menu_padding = floorf((scaled(TITLE_HEIGHT) - ImGui::GetTextLineHeight()) / 2.0f);
@@ -321,33 +328,33 @@ static void draw_menu_bar(AppState& state)
 
     if (ImGui::BeginMenu("Edit"))
     {
-        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, has_file))
+        if (ImGui::MenuItem("Undo", "Ctrl+Z", false, has_text))
         {
             code_view_undo(*view, *document);
         }
-        if (ImGui::MenuItem("Redo", "Ctrl+Y", false, has_file))
+        if (ImGui::MenuItem("Redo", "Ctrl+Y", false, has_text))
         {
             code_view_redo(*view, *document);
         }
         ImGui::Separator();
-        if (ImGui::MenuItem("Cut", "Ctrl+X", false, has_file))
+        if (ImGui::MenuItem("Cut", "Ctrl+X", false, has_text))
         {
             code_view_cut(*view, *document);
         }
-        if (ImGui::MenuItem("Copy", "Ctrl+C", false, has_file))
+        if (ImGui::MenuItem("Copy", "Ctrl+C", false, has_text))
         {
             code_view_copy(*view, *document);
         }
-        if (ImGui::MenuItem("Paste", "Ctrl+V", false, has_file))
+        if (ImGui::MenuItem("Paste", "Ctrl+V", false, has_text))
         {
             code_view_paste(*view, *document);
         }
-        if (ImGui::MenuItem("Select all", "Ctrl+A", false, has_file))
+        if (ImGui::MenuItem("Select all", "Ctrl+A", false, has_text))
         {
             code_view_select_all(*view, *document);
         }
         ImGui::Separator();
-        if (ImGui::MenuItem("Find in file", "Ctrl+F", false, has_file))
+        if (ImGui::MenuItem("Find in file", "Ctrl+F", false, has_text))
         {
             open_find(state);
         }
@@ -398,17 +405,22 @@ static void draw_menu_bar(AppState& state)
         {
             push_request(state, RequestKind::SPLIT);
         }
-        if (ImGui::MenuItem("Fold all", "Ctrl+M, O", false, has_file))
+        if (ImGui::MenuItem("Fold all", "Ctrl+M, O", false, has_text))
         {
             document_fold_all(*document, true);
         }
-        if (ImGui::MenuItem("Unfold all", "Ctrl+M, A", false, has_file))
+        if (ImGui::MenuItem("Unfold all", "Ctrl+M, A", false, has_text))
         {
             document_fold_all(*document, false);
         }
         if (ImGui::MenuItem("Go back", "Alt+Left", false, !state.history.empty()))
         {
             push_request(state, RequestKind::GO_BACK);
+        }
+        if (ImGui::MenuItem("Preview markdown", "Ctrl+Shift+V", false,
+                            has_text && document->is_markdown))
+        {
+            push_request(state, RequestKind::PREVIEW);
         }
         ImGui::Separator();
         if (ImGui::BeginMenu("Theme"))
@@ -779,11 +791,30 @@ static void draw_pane(AppState& state, int index)
     for (const CodeView& view : pane.views)
     {
         const Document* document = app_document(state, view.document_id);
-        items.push_back({ document->id, document->name, app_short_path(state, document->path),
-                          text_buffer_is_modified(document->buffer) });
+        items.push_back({ view.is_preview ? -document->id : document->id,
+                          view.is_preview ? "Preview " + document->name : document->name,
+                          app_short_path(state, document->path),
+                          !view.is_preview && text_buffer_is_modified(document->buffer) });
     }
+    const CodeView& shown =
+        pane.views[(size_t)std::clamp(pane.active, 0, (int)pane.views.size() - 1)];
+    bool can_preview = !shown.is_preview && app_document(state, shown.document_id)->is_markdown;
+    float button_width = can_preview ? ImGui::GetFrameHeight() + scaled(6.0f) : 0.0f;
+    ImVec2 corner = ImGui::GetCursorScreenPos();
+    float strip_width = ImGui::GetContentRegionAvail().x;
     TabStripResult tabs = tab_strip("##tabs", items, pane.active, index == state.active_pane, true,
-                                    pane.is_select_wanted, pane.tab_scroll, 0.0f);
+                                    pane.is_select_wanted, pane.tab_scroll, button_width);
+    if (can_preview)
+    {
+        ImVec2 below = ImGui::GetCursorScreenPos();
+        ImGui::SetCursorScreenPos(ImVec2(corner.x + strip_width - button_width, corner.y));
+        if (icon_button("##preview", Icon::PREVIEW, false, "Preview (Ctrl+Shift+V)"))
+        {
+            state.active_pane = index;
+            push_request(state, RequestKind::PREVIEW);
+        }
+        ImGui::SetCursorScreenPos(below);
+    }
     pane.is_select_wanted = false;
     if (tabs.clicked >= 0)
     {
@@ -807,6 +838,11 @@ static void draw_pane(AppState& state, int index)
     CodeView& view = pane.views[(size_t)pane.active];
     Document& document = *app_document(state, view.document_id);
     code_view_follow(view, document);
+    if (view.is_preview)
+    {
+        draw_preview(state, index, view, document);
+        return;
+    }
     bool is_finding = state.find.is_open && index == state.active_pane;
     if (is_finding)
     {
@@ -840,6 +876,33 @@ static void draw_pane(AppState& state, int index)
     if (result.is_include_wanted)
     {
         push_request(state, RequestKind::OPEN_INCLUDE).path = result.include;
+    }
+}
+
+static void draw_preview(AppState& state, int index, CodeView& view, const Document& document)
+{
+    if (view.is_focus_wanted)
+    {
+        ImGui::SetWindowFocus();
+        view.is_focus_wanted = false;
+    }
+    MarkdownInput input;
+    input.buffer = &document.buffer;
+    input.index = &state.index;
+    input.directory = files_directory(document.path);
+    input.code_font = state.code_font;
+    input.text_size = state.settings.font_size * POINT_SIZE * PREVIEW_FONT;
+    input.is_keyboard_blocked = state.is_fold_chord || state.picker.is_open;
+    ImGui::PushID(-document.id);
+    std::string link;
+    if (markdown_view_draw(view.preview, input, link))
+    {
+        push_request(state, RequestKind::OPEN_LINK).path = link;
+    }
+    ImGui::PopID();
+    if (ImGui::IsWindowFocused())
+    {
+        state.active_pane = index;
     }
 }
 
@@ -1407,7 +1470,7 @@ static void draw_status_bar(AppState& state)
                             : std::to_string(state.index.symbol_count) + " symbols";
     }
     const Document* document = app_active_document(state);
-    if (document != nullptr)
+    if (document != nullptr && !app_active_view(state)->is_preview)
     {
         const CodeView* view = app_active_view(state);
         int line = text_buffer_line_of(document->buffer, view->cursor);

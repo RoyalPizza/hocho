@@ -1,0 +1,24 @@
+open {data}/big.md
+settle
+measure type in 10000 lines of markdown
+line 5000
+key end
+type some **bold** text and `code` 
+done
+measure open the preview
+key ctrl+shift+v
+wait 3
+done
+measure page through it
+repeat 40 key pagedown
+done
+split
+wait 3
+open {data}/big.md
+settle
+measure type beside the preview
+line 5000
+key end
+type some **bold** text and `code` 
+done
+memory with both open

@@ -2,6 +2,7 @@
 
 #include "build_process.hpp"
 #include "dialogs.hpp"
+#include "images.hpp"
 #include "log.hpp"
 #include "resolver.hpp"
 #include "system_headers.hpp"
@@ -10,6 +11,7 @@
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <shellapi.h>
 
 #include <algorithm>
 #include <cstring>
@@ -57,6 +59,8 @@ static void start_build(AppState& state, int command);
 static void start_search(AppState& state);
 static void go_to_definition(AppState& state, int offset);
 static void open_include(AppState& state, const std::string& include);
+static void open_preview(AppState& state);
+static void open_link(AppState& state, const std::string& link);
 static void create_file(AppState& state, bool is_project);
 static void quit(AppState& state, const Request& request);
 static std::string start_directory(AppState& state);
@@ -227,6 +231,12 @@ void app_handle_requests(AppState& state)
                 break;
             case RequestKind::GO_BACK:
                 go_back(state);
+                break;
+            case RequestKind::PREVIEW:
+                open_preview(state);
+                break;
+            case RequestKind::OPEN_LINK:
+                open_link(state, request.path);
                 break;
             case RequestKind::RELOAD_THEIRS:
             case RequestKind::KEEP_MINE:
@@ -496,7 +506,8 @@ static void apply_file_list(AppState& state, std::vector<FileEntry>& entries)
         int file = symbol_index_file(state.index, entry.path);
         bool is_known =
             file >= 0 && state.index.files[(size_t)file].write_time == entry.write_time;
-        if (!is_known && find_document(state, entry.path) == nullptr)
+        if (!is_known && document_is_code(entry.path) &&
+            find_document(state, entry.path) == nullptr)
         {
             Job job;
             job.kind = JobKind::PARSE;
@@ -759,7 +770,7 @@ static bool open_file(AppState& state, const std::string& path)
     pane.is_select_wanted = true;
     for (size_t i = 0; i < pane.views.size(); i++)
     {
-        if (pane.views[i].document_id == document->id)
+        if (pane.views[i].document_id == document->id && !pane.views[i].is_preview)
         {
             pane.active = (int)i;
             pane.views[i].is_focus_wanted = true;
@@ -904,6 +915,18 @@ static void close_view(AppState& state, const Request& request)
 
 static void drop_unused_documents(AppState& state)
 {
+    bool has_preview = false;
+    for (const Pane& pane : state.panes)
+    {
+        for (const CodeView& view : pane.views)
+        {
+            has_preview = has_preview || view.is_preview;
+        }
+    }
+    if (!has_preview)
+    {
+        images_clear();
+    }
     for (size_t i = state.documents.size(); i-- > 0;)
     {
         bool is_used = false;
@@ -941,6 +964,7 @@ static void split(AppState& state)
     }
     CodeView view;
     view.document_id = active->document_id;
+    view.is_preview = active->is_preview;
     view.cursor = active->cursor;
     view.anchor = active->cursor;
     view.scroll_y = active->scroll_y;
@@ -951,6 +975,63 @@ static void split(AppState& state)
     pane.active = 0;
     state.panes.insert(state.panes.begin() + state.active_pane + 1, pane);
     state.active_pane++;
+}
+
+// Put a page of the active markdown file in a tab beside it, or show the one there is.
+static void open_preview(AppState& state)
+{
+    const Document* document = app_active_document(state);
+    const CodeView* source = app_active_view(state);
+    if (document == nullptr || !document->is_markdown || source->is_preview)
+    {
+        return;
+    }
+    Pane& pane = state.panes[(size_t)state.active_pane];
+    int line = text_buffer_line_of(document->buffer, source->cursor);
+    pane.is_select_wanted = true;
+    for (size_t i = 0; i < pane.views.size(); i++)
+    {
+        if (pane.views[i].is_preview && pane.views[i].document_id == document->id)
+        {
+            pane.active = (int)i;
+            pane.views[i].is_focus_wanted = true;
+            return;
+        }
+    }
+    CodeView view;
+    view.document_id = document->id;
+    view.changes_seen = document->buffer.changes.size();
+    view.is_preview = true;
+    view.is_focus_wanted = true;
+    view.preview.wanted_line = line;
+    pane.views.insert(pane.views.begin() + pane.active + 1, view);
+    pane.active++;
+}
+
+// Web addresses go to the browser, files to a tab. Nothing else is opened or run.
+static void open_link(AppState& state, const std::string& link)
+{
+    bool is_web = link.compare(0, 7, "http://") == 0 || link.compare(0, 8, "https://") == 0;
+    if (is_web)
+    {
+        ShellExecuteW(nullptr, L"open", files_to_wide(link).c_str(), nullptr, nullptr,
+                      SW_SHOWNORMAL);
+        return;
+    }
+    const Document* document = app_active_document(state);
+    std::string path = link.substr(0, link.find('#'));
+    Request request;
+    request.kind = RequestKind::OPEN;
+    request.path = files_absolute(files_directory(document->path), path);
+    bool is_network =
+        request.path.compare(0, 2, "\\\\") == 0 && document->path.compare(0, 2, "\\\\") != 0;
+    if (path.empty() || is_network || files_write_time(request.path) == 0)
+    {
+        app_set_status(state, "Nothing at " + link);
+        return;
+    }
+    request.line = 0; // a project file is opened as text too
+    go_to(state, request);
 }
 
 static void create_file(AppState& state, bool is_project)

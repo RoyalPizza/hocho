@@ -1,6 +1,6 @@
 # Hocho's own project: open it in Hocho with Ctrl+O.
-folders = ["src", "third-party/imgui"]
-extensions = ["c", "cpp", "h", "hpp"]
+folders = ["src", "docs", "third-party/imgui"]
+extensions = ["c", "cpp", "h", "hpp", "md"]
 
 [[command]]
 name = "Debug"

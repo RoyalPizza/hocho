@@ -4,6 +4,7 @@
 #include "driver.hpp"
 #include "files.hpp"
 #include "gui.hpp"
+#include "images.hpp"
 #include "jobs.hpp"
 #include "log.hpp"
 #include "theme.hpp"
@@ -26,6 +27,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -75,6 +77,8 @@ struct Window
     void* font_data = nullptr; // Segoe UI and Yu Gothic, mapped
     void* japanese_data = nullptr;
     void* bold_data = nullptr;
+    void* italic_data = nullptr;
+    void* bold_italic_data = nullptr;
 };
 
 struct Options
@@ -142,6 +146,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
     }
     load_fonts(state);
     load_licenses(state);
+    images_set_device(window.device);
     dialogs_set_parent(window.is_driven ? nullptr : window.hwnd);
     app_init(state, options.path);
 #ifdef HOCHO_TOOLS
@@ -193,6 +198,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         if (window.is_device_lost)
         {
             ImGui_ImplDX11_Shutdown();
+            images_set_device(nullptr);
             destroy_device();
             if (!create_device() || !create_target())
             {
@@ -200,6 +206,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
                 Sleep(DEVICE_RETRY_MILLISECONDS);
             }
             ImGui_ImplDX11_Init(window.device, window.context);
+            images_set_device(window.device);
             window.is_device_lost = window.device == nullptr;
             continue;
         }
@@ -541,11 +548,13 @@ static bool window_create(Theme theme)
 
 static void window_destroy()
 {
+    images_set_device(nullptr);
     ImGui_ImplDX11_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
     destroy_device();
-    void* fonts[] = { window.font_data, window.japanese_data, window.bold_data };
+    void* fonts[] = { window.font_data, window.japanese_data, window.bold_data, window.italic_data,
+                      window.bold_italic_data };
     for (void* font : fonts)
     {
         if (font != nullptr)
@@ -692,13 +701,27 @@ static void load_fonts(AppState& state)
                                     &merged);
     }
     ImGui::GetIO().FontDefault = interface_font;
-    size_t bold_size = 0;
-    window.bold_data = map_font(L"segoeuib.ttf", bold_size);
-    if (window.bold_data != nullptr)
+    size_t style_sizes[3] = {};
+    window.bold_data = map_font(L"segoeuib.ttf", style_sizes[0]);
+    window.italic_data = map_font(L"segoeuii.ttf", style_sizes[1]);
+    window.bold_italic_data = map_font(L"segoeuiz.ttf", style_sizes[2]);
+    void* const style_data[] = { window.bold_data, window.italic_data, window.bold_italic_data };
+    ImFont* style_fonts[3] = {};
+    for (size_t i = 0; i < std::size(style_fonts); i++)
     {
-        widgets_set_bold_font(atlas->AddFontFromMemoryTTF(window.bold_data, (int)bold_size,
-                                                          INTERFACE_FONT_SIZE, &config));
+        if (style_data[i] != nullptr)
+        {
+            style_fonts[i] = atlas->AddFontFromMemoryTTF(style_data[i], (int)style_sizes[i],
+                                                         INTERFACE_FONT_SIZE, &config);
+        }
+        if (style_data[i] != nullptr && window.japanese_data != nullptr)
+        {
+            atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size,
+                                        INTERFACE_FONT_SIZE, &merged);
+        }
     }
+    widgets_set_bold_font(style_fonts[0]);
+    markdown_view_set_fonts(style_fonts[0], style_fonts[1], style_fonts[2]);
     ImGui::GetStyle().FontSizeBase = INTERFACE_FONT_SIZE;
 
     const std::string& path = state.settings.font;

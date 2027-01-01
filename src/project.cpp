@@ -60,7 +60,7 @@ bool project_parse(const std::string& path, std::string_view text, Project& proj
     }
     if (project.extensions.empty())
     {
-        project.extensions = { "c", "cpp", "h", "hpp" };
+        project.extensions = { "c", "cpp", "h", "hpp", "md" };
     }
 
     toml_datum_t commands = toml_get(toml.toptab, "command");
@@ -93,7 +93,7 @@ std::string project_template()
 {
     return "# Paths are relative to this file.\n"
            "folders = [\".\"]\n"
-           "extensions = [\"c\", \"cpp\", \"h\", \"hpp\"]\n"
+           "extensions = [\"c\", \"cpp\", \"h\", \"hpp\", \"md\"]\n"
            "\n"
            "# Add as many commands as you like. F12 runs the one picked in the Build menu.\n"
            "[[command]]\n"

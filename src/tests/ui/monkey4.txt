@@ -1,0 +1,9 @@
+open {project}/notes.md
+settle
+key ctrl+shift+v
+wait 3
+split
+wait 3
+open {project}/notes.md
+settle
+monkey 3000 4

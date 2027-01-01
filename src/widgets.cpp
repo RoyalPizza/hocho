@@ -333,6 +333,22 @@ static void draw_icon(ImDrawList* draw, Icon icon, ImVec2 center, ImU32 color)
                                 ImVec2(center.x + 4.5f * unit, center.y + 4.5f * unit), color);
             return;
 
+        case Icon::PREVIEW:
+        {
+            // An eye
+            constexpr float HALF = 0.9f; // of each lid's arc, in radians
+            float radius = 8.0f * unit;
+            float drop = radius * cosf(HALF);
+            draw->PathArcTo(ImVec2(center.x, center.y + drop), radius, -IM_PI / 2.0f - HALF,
+                            -IM_PI / 2.0f + HALF, 12);
+            draw->PathStroke(color, 0, 1.4f * unit);
+            draw->PathArcTo(ImVec2(center.x, center.y - drop), radius, IM_PI / 2.0f - HALF,
+                            IM_PI / 2.0f + HALF, 12);
+            draw->PathStroke(color, 0, 1.4f * unit);
+            draw->AddCircleFilled(center, 2.0f * unit, color);
+            return;
+        }
+
         case Icon::MATCH_CASE:
         case Icon::WHOLE_WORD:
         {

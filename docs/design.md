@@ -53,6 +53,7 @@ Picked by default and built that way; the owner hasn't judged them yet:
 | Ctrl+click | Go to definition |
 | Alt+Left | Go back |
 | Ctrl+Space | Show suggestions |
+| Ctrl+Shift+V | Preview a markdown file |
 
 Plus the standard editing keys: undo, redo, cut, copy, paste, select all, and moving by word, line
 and page.
@@ -145,6 +146,19 @@ the document remembers the range edited since the last parse, and places are tra
 Testing: a command-line program runs the parser over real code (Dear ImGui and the owner's own
 projects), to check what it finds and how fast. Broken and cut-off input must never crash it.
 
+## Markdown
+
+The one language besides C and C++, for the README and notes of a project. Our own small parser again:
+`markdown_line` colours a line while editing, and `markdown_parse` cuts the whole text into blocks for the
+preview.
+
+- The preview is a tab of its own that can't be edited. It shows the text as it is now, saved or not.
+  A long file is laid out again only in a pause of typing.
+- It covers what GitHub shows. HTML is left out, except images and line breaks.
+- Pictures come from local files only, read by Windows. Nothing is fetched from the web or from other
+  computers: looking at a document must not tell anyone.
+- Web links open in the browser, links to files in a tab. No link runs anything.
+
 ## Performance
 
 Every feature is weighed against these. Measured in a release build:
@@ -175,6 +189,8 @@ Every feature is weighed against these. Measured in a release build:
 | `text_buffer` | A file's text, edits, undo |
 | `lexer` | Text to tokens |
 | `parser` | Tokens to declarations and scopes |
+| `markdown` | Colours and blocks of markdown |
+| `markdown_view`, `images` | The preview |
 | `symbol_index` | Every declaration in the project, by name |
 | `resolver` | What a name means at the cursor |
 | `project` | Project file |

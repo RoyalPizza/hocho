@@ -65,6 +65,13 @@ struct Palette
     uint32_t folder = 0;
     uint32_t success = 0;
     uint32_t tree_selected = 0;
+    uint32_t heading = 0;
+    uint32_t bold = 0;
+    uint32_t italic = 0;
+    uint32_t link = 0;
+    uint32_t code_text_mark = 0;
+    uint32_t quote = 0;
+    uint32_t list_mark = 0;
     uint32_t button = 0;
 };
 
@@ -127,6 +134,13 @@ constexpr Palette PALETTES[THEME_COUNT] = {
       .folder = 0xFFDB4F,
       .success = 0x8CC265,
       .tree_selected = 0x1957AE,
+      .heading = 0xFF8000,
+      .bold = 0x78B4FF,
+      .italic = 0xFFFF00,
+      .link = 0x6FA8FF,
+      .code_text_mark = 0x96FFFF,
+      .quote = 0xFFC8AA,
+      .list_mark = 0xFFFFA0,
       .button = 0x45423A },
     { .name = "Matsuri",
       .key = "matsuri",
@@ -356,6 +370,13 @@ void theme_apply(Theme theme, float dpi_scale)
     colors.comment = solid(or_else(palette.comment, palette.text_disabled));
     colors.directive = solid(palette.directive);
     colors.macro = solid(palette.macro);
+    colors.heading = solid(or_else(palette.heading, palette.accent));
+    colors.bold = solid(or_else(palette.bold, palette.keyword));
+    colors.italic = solid(or_else(palette.italic, palette.type));
+    colors.link = solid(or_else(palette.link, palette.keyword));
+    colors.code_text = solid(or_else(palette.code_text_mark, palette.string));
+    colors.quote = solid(or_else(palette.quote, palette.text_disabled));
+    colors.list_mark = solid(or_else(palette.list_mark, palette.accent));
     colors.punctuation = palette.punctuation != 0 ? solid(palette.punctuation)
                                                   : mix_u32(background, text, PUNCTUATION_MIX);
 }
@@ -386,6 +407,24 @@ ImU32 theme_token_color(TokenKind kind)
             return colors.directive;
         case TokenKind::PUNCTUATION:
             return colors.punctuation;
+        case TokenKind::PLAIN:
+            return colors.line_number_current;
+        case TokenKind::HEADING:
+            return colors.heading;
+        case TokenKind::BOLD:
+            return colors.bold;
+        case TokenKind::ITALIC:
+            return colors.italic;
+        case TokenKind::LINK:
+            return colors.link;
+        case TokenKind::CODE_TEXT:
+            return colors.code_text;
+        case TokenKind::QUOTE:
+            return colors.quote;
+        case TokenKind::LIST_MARK:
+            return colors.list_mark;
+        case TokenKind::MARK:
+            return colors.text_dim;
     }
     return colors.text;
 }

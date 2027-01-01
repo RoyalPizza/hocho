@@ -70,7 +70,7 @@ rc /nologo /i src /fo %OBJ%\hocho.res src\hocho.rc
 if errorlevel 1 exit /b 1
 link /nologo %LINKCFG% /SUBSYSTEM:WINDOWS /MANIFEST:NO /OUT:bin\%EXE%.exe /PDB:bin\%EXE%.pdb ^
     /ILK:%OBJ%\hocho.ilk %OBJ%\*.obj %OBJ%\hocho.res ^
-    user32.lib advapi32.lib shell32.lib ole32.lib uuid.lib dwmapi.lib d3d11.lib dxgi.lib d3dcompiler.lib
+    user32.lib advapi32.lib shell32.lib ole32.lib uuid.lib dwmapi.lib d3d11.lib dxgi.lib d3dcompiler.lib windowscodecs.lib
 if errorlevel 1 exit /b 1
 echo Built bin\%EXE%.exe
 exit /b 0
@@ -78,7 +78,7 @@ exit /b 0
 :test
 cl %COMMON% /W0 /D_CRT_SECURE_NO_WARNINGS %TOML%\tomlc17.c
 if errorlevel 1 exit /b 1
-set CORE=src\log.cpp src\files.cpp src\text_buffer.cpp src\document.cpp src\lexer.cpp src\parser.cpp ^
+set CORE=src\log.cpp src\files.cpp src\text_buffer.cpp src\document.cpp src\lexer.cpp src\markdown.cpp src\parser.cpp ^
     src\symbol_index.cpp src\resolver.cpp src\project.cpp src\search.cpp src\build_output.cpp
 cl %COMMON% %OURS% %CORE% src\tests\tests.cpp
 if errorlevel 1 exit /b 1
@@ -89,7 +89,7 @@ bin\%EXE%_tests.exe
 exit /b %errorlevel%
 
 :parse
-cl %COMMON% %OURS% src\log.cpp src\files.cpp src\lexer.cpp src\parser.cpp src\text_buffer.cpp src\document.cpp src\symbol_index.cpp src\resolver.cpp src\tests\parse_main.cpp
+cl %COMMON% %OURS% src\log.cpp src\files.cpp src\lexer.cpp src\markdown.cpp src\parser.cpp src\text_buffer.cpp src\document.cpp src\symbol_index.cpp src\resolver.cpp src\tests\parse_main.cpp
 if errorlevel 1 exit /b 1
 link /nologo /SUBSYSTEM:CONSOLE /OUT:bin\hocho_parse.exe %OBJ%\*.obj
 if errorlevel 1 exit /b 1

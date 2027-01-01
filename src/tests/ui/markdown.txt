@@ -1,0 +1,35 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+# not for C++
+key ctrl+shift+v
+wait 3
+expect preview no
+expect tabs 1
+open {project}/notes.md
+settle
+key ctrl+shift+v
+wait 5
+expect preview 1 2 links
+expect tabs 3
+shot {shots}/markdown.bmp
+# it can't be edited, and there is one per file
+type x
+key backspace
+key ctrl+v
+expect modified no
+open {project}/notes.md
+settle
+expect preview no
+key ctrl+end
+type [more](a.md)
+key ctrl+shift+v
+wait 5
+expect tabs 3
+expect preview 1 3 links
+# the link to main.cpp opens it
+click 620 180
+settle
+expect file main.cpp
+expect preview no
