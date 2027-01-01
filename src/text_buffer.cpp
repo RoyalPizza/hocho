@@ -7,7 +7,8 @@
 constexpr int MIN_GAP = 1024;
 constexpr std::string_view BOM = "\xEF\xBB\xBF";
 
-static void move_gap(TextBuffer& buffer, int position);
+static void move_lines_gap(TextBuffer& buffer, int line);
+static void add_line(TextBuffer& buffer, int start);
 static void reserve_gap(TextBuffer& buffer, int len);
 static void apply(TextBuffer& buffer, int start, int end, std::string_view text);
 static bool join_typing(TextBuffer& buffer, int start, int end, std::string_view text);
@@ -28,53 +29,53 @@ void text_buffer_load(TextBuffer& buffer, std::string_view file)
     // In a file with both, \r stays in the text, so saving changes nothing by itself.
     int newlines = 0;
     int pairs = 0;
-    for (size_t i = 0; i < file.size(); i++)
+    size_t newline = file.find('\n');
+    while (newline != std::string_view::npos)
     {
-        if (file[i] == '\n')
-        {
-            newlines++;
-            pairs += i > 0 && file[i - 1] == '\r' ? 1 : 0;
-        }
+        newlines++;
+        pairs += newline > 0 && file[newline - 1] == '\r' ? 1 : 0;
+        newline = file.find('\n', newline + 1);
     }
     buffer.is_crlf = newlines > 0 && newlines == pairs;
 
-    buffer.data.resize(file.size() + MIN_GAP);
-    buffer.line_starts.reserve((size_t)newlines + 1);
+    buffer.data.resize(file.size() - (buffer.is_crlf ? (size_t)newlines : 0) + MIN_GAP);
+    buffer.lines.resize((size_t)newlines + 1);
+    size_t position = 0;
     int len = 0;
-    for (size_t i = 0; i < file.size(); i++)
+    for (int line = 1; line <= newlines; line++)
     {
-        if (buffer.is_crlf && file[i] == '\r' && i + 1 < file.size() && file[i + 1] == '\n')
-        {
-            continue;
-        }
-        buffer.data[len++] = file[i];
-        if (file[i] == '\n')
-        {
-            buffer.line_starts.push_back(len);
-        }
+        newline = file.find('\n', position);
+        size_t count = newline - position - (buffer.is_crlf ? 1 : 0);
+        memcpy(buffer.data.data() + len, file.data() + position, count);
+        len += (int)count;
+        buffer.data[(size_t)len++] = '\n';
+        buffer.lines[(size_t)line] = len;
+        position = newline + 1;
     }
+    memcpy(buffer.data.data() + len, file.data() + position, file.size() - position);
+    len += (int)(file.size() - position);
     buffer.gap_start = len;
     buffer.gap_end = (int)buffer.data.size();
+    buffer.lines_gap_start = newlines + 1;
+    buffer.lines_gap_end = newlines + 1;
 }
 
 std::string text_buffer_file(const TextBuffer& buffer)
 {
     std::string file(buffer.has_bom ? BOM : std::string_view());
-    int size = text_buffer_size(buffer);
-    file.reserve(file.size() + size + (buffer.is_crlf ? buffer.line_starts.size() : 0));
+    int line_count = text_buffer_line_count(buffer);
+    file.reserve(file.size() + (size_t)text_buffer_size(buffer) +
+                 (buffer.is_crlf ? (size_t)line_count : 0));
     if (!buffer.is_crlf)
     {
         file += text_buffer_text(buffer);
         return file;
     }
-    for (int i = 0; i < size; i++)
+    std::string scratch;
+    for (int line = 0; line < line_count; line++)
     {
-        char c = text_buffer_at(buffer, i);
-        if (c == '\n')
-        {
-            file += '\r';
-        }
-        file += c;
+        file += line > 0 ? "\r\n" : "";
+        file += text_buffer_line(buffer, line, scratch);
     }
     return file;
 }
@@ -86,7 +87,7 @@ int text_buffer_size(const TextBuffer& buffer)
 
 int text_buffer_line_count(const TextBuffer& buffer)
 {
-    return (int)buffer.line_starts.size();
+    return (int)buffer.lines.size() - (buffer.lines_gap_end - buffer.lines_gap_start);
 }
 
 char text_buffer_at(const TextBuffer& buffer, int position)
@@ -121,21 +122,48 @@ std::string text_buffer_text(const TextBuffer& buffer)
     return text_buffer_range(buffer, 0, text_buffer_size(buffer));
 }
 
+std::string_view text_buffer_view(TextBuffer& buffer)
+{
+    int size = text_buffer_size(buffer);
+    bool is_nearer_end = buffer.gap_start > size / 2;
+    text_buffer_move_gap(buffer, is_nearer_end ? size : 0);
+    return std::string_view(buffer.data.data() + (is_nearer_end ? 0 : buffer.gap_end),
+                            (size_t)size);
+}
+
 int text_buffer_line_of(const TextBuffer& buffer, int position)
 {
-    auto next = std::upper_bound(buffer.line_starts.begin(), buffer.line_starts.end(), position);
-    return (int)(next - buffer.line_starts.begin()) - 1;
+    int first = 0;
+    int last = text_buffer_line_count(buffer) - 1;
+    while (first < last)
+    {
+        int middle = (first + last + 1) / 2;
+        if (text_buffer_line_start(buffer, middle) <= position)
+        {
+            first = middle;
+        }
+        else
+        {
+            last = middle - 1;
+        }
+    }
+    return first;
 }
 
 int text_buffer_line_start(const TextBuffer& buffer, int line)
 {
-    return buffer.line_starts[line];
+    if (line < buffer.lines_gap_start)
+    {
+        return buffer.lines[(size_t)line];
+    }
+    int gap = buffer.lines_gap_end - buffer.lines_gap_start;
+    return buffer.lines[(size_t)(line + gap)] + text_buffer_size(buffer);
 }
 
 int text_buffer_line_end(const TextBuffer& buffer, int line)
 {
-    return line + 1 < (int)buffer.line_starts.size() ? buffer.line_starts[line + 1] - 1
-                                                     : text_buffer_size(buffer);
+    bool is_last = line + 1 >= text_buffer_line_count(buffer);
+    return is_last ? text_buffer_size(buffer) : text_buffer_line_start(buffer, line + 1) - 1;
 }
 
 std::string_view text_buffer_line(const TextBuffer& buffer, int line, std::string& scratch)
@@ -236,7 +264,7 @@ void text_buffer_mark_saved(TextBuffer& buffer)
     buffer.saved_undo_count = buffer.undo_count;
 }
 
-static void move_gap(TextBuffer& buffer, int position)
+void text_buffer_move_gap(TextBuffer& buffer, int position)
 {
     char* data = buffer.data.data();
     if (position < buffer.gap_start)
@@ -271,6 +299,34 @@ static void reserve_gap(TextBuffer& buffer, int len)
     buffer.gap_end += grow;
 }
 
+// Put the gap of the line table before a line.
+static void move_lines_gap(TextBuffer& buffer, int line)
+{
+    int size = text_buffer_size(buffer);
+    while (buffer.lines_gap_start > line)
+    {
+        buffer.lines[(size_t)--buffer.lines_gap_end] =
+            buffer.lines[(size_t)--buffer.lines_gap_start] - size;
+    }
+    while (buffer.lines_gap_start < line)
+    {
+        buffer.lines[(size_t)buffer.lines_gap_start++] =
+            buffer.lines[(size_t)buffer.lines_gap_end++] + size;
+    }
+}
+
+// Add a line to the table, just before its gap.
+static void add_line(TextBuffer& buffer, int start)
+{
+    if (buffer.lines_gap_start == buffer.lines_gap_end)
+    {
+        size_t grow = std::max((size_t)MIN_GAP, buffer.lines.size() / 8);
+        buffer.lines.insert(buffer.lines.begin() + buffer.lines_gap_end, grow, 0);
+        buffer.lines_gap_end += (int)grow;
+    }
+    buffer.lines[(size_t)buffer.lines_gap_start++] = start;
+}
+
 // Change the text and the line table, and note the change. Undo goes through here too.
 static void apply(TextBuffer& buffer, int start, int end, std::string_view text)
 {
@@ -281,39 +337,23 @@ static void apply(TextBuffer& buffer, int start, int end, std::string_view text)
     change.line = text_buffer_line_of(buffer, start);
     change.lines_removed = text_buffer_line_of(buffer, end) - change.line;
     change.lines_added = (int)std::count(text.begin(), text.end(), '\n');
-    change.is_at_line_start = start == buffer.line_starts[change.line];
+    change.is_at_line_start = start == text_buffer_line_start(buffer, change.line);
 
-    move_gap(buffer, start);
+    // The lines that go are the first after the gap
+    move_lines_gap(buffer, change.line + 1);
+    buffer.lines_gap_end += change.lines_removed;
+
+    text_buffer_move_gap(buffer, start);
     buffer.gap_end += end - start;
     reserve_gap(buffer, (int)text.size());
     memcpy(buffer.data.data() + buffer.gap_start, text.data(), text.size());
     buffer.gap_start += (int)text.size();
 
-    std::vector<int>& starts = buffer.line_starts;
-    int delta = change.inserted - change.removed;
-    int first = change.line + 1;
-    int common = std::min(change.lines_removed, change.lines_added);
-    if (change.lines_added > change.lines_removed)
+    size_t newline = text.find('\n');
+    while (newline != std::string_view::npos)
     {
-        starts.insert(starts.begin() + first + common,
-                      (size_t)(change.lines_added - change.lines_removed), 0);
-    }
-    else if (change.lines_removed > change.lines_added)
-    {
-        starts.erase(starts.begin() + first + common,
-                     starts.begin() + first + change.lines_removed);
-    }
-    int line = first;
-    for (size_t i = 0; i < text.size(); i++)
-    {
-        if (text[i] == '\n')
-        {
-            starts[line++] = start + (int)i + 1;
-        }
-    }
-    for (size_t i = (size_t)line; i < starts.size(); i++)
-    {
-        starts[i] += delta;
+        add_line(buffer, start + (int)newline + 1);
+        newline = text.find('\n', newline + 1);
     }
 
     buffer.version++;

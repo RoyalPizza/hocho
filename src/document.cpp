@@ -4,12 +4,15 @@
 
 #include <algorithm>
 
-constexpr int MAX_RELEX_LINES = 5000; // after an edit; the rest is done when it's looked at
+constexpr int MAX_RELEX_LINES = 2000;     // after an edit; the rest is done when it's looked at
+constexpr int MAX_STATES_AT_ONCE = 20000; // lines, while drawing
 constexpr int INDENT_SAMPLE_LINES = 2000;
 
 static void find_indent(Document& document);
 static void relex(Document& document, int line, int last_changed);
-static int move_offset(int offset, const TextChange& change);
+static void add_edit(EditedRange& edited, const TextChange& change);
+static LexState state_after(const Document& document, int line, LexState state,
+                            std::vector<Token>& tokens, std::string& scratch);
 static int move_line(int line, const TextChange& change);
 static bool is_before(const Fold& a, const Fold& b);
 
@@ -127,17 +130,15 @@ void document_update(Document& document)
             document.valid_states = std::max(change.line + 1, document.valid_states + added);
         }
 
-        for (Symbol& symbol : document.symbols.symbols)
+        add_edit(document.edited, change);
+        if (added != 0 || change.lines_removed != 0)
         {
-            symbol.start = move_offset(symbol.start, change);
-            symbol.body_start = move_offset(symbol.body_start, change);
-            symbol.body_end = move_offset(symbol.body_end, change);
-            symbol.line = move_line(symbol.line, change);
-        }
-        for (Fold& fold : document.folds)
-        {
-            fold.first_line = move_line(fold.first_line, change);
-            fold.last_line = std::max(fold.first_line, move_line(fold.last_line, change));
+            for (Fold& fold : document.folds)
+            {
+                fold.first_line = move_line(fold.first_line, change);
+                fold.last_line = std::max(fold.first_line, move_line(fold.last_line, change));
+            }
+            document.is_hidden_old = true;
         }
 
         // An error is gone once its line is edited
@@ -182,30 +183,24 @@ void document_update(Document& document)
 
 LexState document_line_state(Document& document, int line)
 {
+    if (line - document.valid_states > MAX_STATES_AT_ONCE)
+    {
+        return LexState{}; // the parser is reading the whole file, and brings them all
+    }
     std::vector<Token> tokens;
     std::string scratch;
     while (document.valid_states <= line)
     {
         int before = document.valid_states - 1;
-        tokens.clear();
         document.line_states[(size_t)before + 1] =
-            lexer_line(text_buffer_line(document.buffer, before, scratch),
-                       document.line_states[(size_t)before], tokens);
+            state_after(document, before, document.line_states[(size_t)before], tokens, scratch);
         document.valid_states++;
     }
     return document.line_states[(size_t)line];
 }
 
-void document_set_symbols(Document& document, const FileSymbols& symbols, int version)
+void document_find_folds(const FileSymbols& symbols, std::vector<Fold>& folds)
 {
-    if (version != document.buffer.version)
-    {
-        return;
-    }
-    document.symbols = symbols;
-    document.parsed_version = version;
-
-    std::vector<Fold> folds;
     for (const Symbol& symbol : symbols.symbols)
     {
         bool can_fold = symbol.kind == SymbolKind::FUNCTION || symbol.kind == SymbolKind::STRUCT ||
@@ -216,6 +211,29 @@ void document_set_symbols(Document& document, const FileSymbols& symbols, int ve
         }
     }
     std::sort(folds.begin(), folds.end(), is_before);
+}
+
+void document_set_parsed(Document& document, std::vector<Fold>&& folds,
+                         std::vector<LexState>&& line_states, int version, size_t change_count)
+{
+    // Catch up with the edits made while it was being read
+    const std::vector<TextChange>& changes = document.buffer.changes;
+    document.edited = EditedRange{};
+    for (size_t i = change_count; i < changes.size(); i++)
+    {
+        add_edit(document.edited, changes[i]);
+        for (Fold& fold : folds)
+        {
+            fold.first_line = move_line(fold.first_line, changes[i]);
+            fold.last_line = std::max(fold.first_line, move_line(fold.last_line, changes[i]));
+        }
+    }
+    if (change_count == changes.size() &&
+        (int)line_states.size() == text_buffer_line_count(document.buffer))
+    {
+        document.line_states = std::move(line_states);
+        document.valid_states = (int)document.line_states.size();
+    }
 
     // What was folded stays folded
     size_t i = 0;
@@ -231,6 +249,60 @@ void document_set_symbols(Document& document, const FileSymbols& symbols, int ve
         }
     }
     document.folds = std::move(folds);
+    document.is_hidden_old = true;
+    document.parsed_version = version;
+}
+
+const std::vector<HiddenLines>& document_hidden(Document& document)
+{
+    if (!document.is_hidden_old)
+    {
+        return document.hidden;
+    }
+    document.is_hidden_old = false;
+    std::vector<HiddenLines>& hidden = document.hidden;
+    hidden.clear();
+    int last_line = text_buffer_line_count(document.buffer) - 1;
+    for (const Fold& fold : document.folds)
+    {
+        int first = fold.first_line + 1;
+        int last = std::min(fold.last_line, last_line);
+        if (!fold.is_folded || last < first)
+        {
+            continue;
+        }
+        if (!hidden.empty() && first <= hidden.back().last + 1)
+        {
+            hidden.back().last = std::max(hidden.back().last, last);
+            continue;
+        }
+        hidden.push_back({ first, last, 0 });
+    }
+    int count = 0;
+    for (HiddenLines& lines : hidden)
+    {
+        lines.count_before = count;
+        count += lines.last - lines.first + 1;
+    }
+    return hidden;
+}
+
+int document_to_parsed(const EditedRange& edited, int offset)
+{
+    if (!edited.is_any || offset < edited.start)
+    {
+        return offset;
+    }
+    return offset >= edited.new_end ? offset - edited.new_end + edited.old_end : edited.start;
+}
+
+int document_from_parsed(const EditedRange& edited, int offset)
+{
+    if (!edited.is_any || offset <= edited.start)
+    {
+        return offset;
+    }
+    return offset >= edited.old_end ? offset - edited.old_end + edited.new_end : edited.start;
 }
 
 void document_fold_all(Document& document, bool is_folded)
@@ -239,15 +311,34 @@ void document_fold_all(Document& document, bool is_folded)
     {
         fold.is_folded = is_folded;
     }
+    document.is_hidden_old = true;
 }
 
 void document_reveal_line(Document& document, int line)
 {
     for (Fold& fold : document.folds)
     {
-        if (line > fold.first_line && line <= fold.last_line)
+        if (fold.first_line >= line)
+        {
+            break;
+        }
+        if (fold.is_folded && line <= fold.last_line)
         {
             fold.is_folded = false;
+            document.is_hidden_old = true;
+        }
+    }
+}
+
+void document_toggle_fold(Document& document, int line)
+{
+    for (Fold& fold : document.folds)
+    {
+        if (fold.first_line == line)
+        {
+            fold.is_folded = !fold.is_folded;
+            document.is_hidden_old = true;
+            return;
         }
     }
 }
@@ -288,9 +379,8 @@ static void relex(Document& document, int line, int last_changed)
     int limit = last_changed + MAX_RELEX_LINES;
     for (int i = line; i + 1 < count; i++)
     {
-        tokens.clear();
-        LexState state = lexer_line(text_buffer_line(document.buffer, i, scratch),
-                                    document.line_states[(size_t)i], tokens);
+        LexState state =
+            state_after(document, i, document.line_states[(size_t)i], tokens, scratch);
         bool is_known = i + 1 < document.valid_states;
         bool is_same = is_known && document.line_states[(size_t)i + 1].value == state.value;
         document.line_states[(size_t)i + 1] = state;
@@ -310,13 +400,36 @@ static void relex(Document& document, int line, int last_changed)
     }
 }
 
-static int move_offset(int offset, const TextChange& change)
+// Widen the range so that it covers this edit too.
+static void add_edit(EditedRange& edited, const TextChange& change)
 {
-    if (offset >= change.position + change.removed)
+    int end = change.position + change.removed;
+    if (!edited.is_any)
     {
-        return offset + change.inserted - change.removed;
+        edited = { true, change.position, end, change.position + change.inserted };
+        return;
     }
-    return std::min(offset, change.position);
+    edited.start = std::min(edited.start, change.position);
+    if (end > edited.new_end)
+    {
+        edited.old_end += end - edited.new_end;
+        edited.new_end = end;
+    }
+    edited.new_end += change.inserted - change.removed;
+}
+
+// The state after a line. Very long ones aren't read: they are data, not comments.
+static LexState state_after(const Document& document, int line, LexState state,
+                            std::vector<Token>& tokens, std::string& scratch)
+{
+    int len = text_buffer_line_end(document.buffer, line) -
+              text_buffer_line_start(document.buffer, line);
+    if (len > MAX_LEXED_LINE)
+    {
+        return state;
+    }
+    tokens.clear();
+    return lexer_line(text_buffer_line(document.buffer, line, scratch), state, tokens);
 }
 
 static int move_line(int line, const TextChange& change)

@@ -1,0 +1,6 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+monkey 3000 2
+shot {shots}/monkey2.bmp

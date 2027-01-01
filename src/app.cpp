@@ -15,6 +15,8 @@
 
 constexpr double MAX_MERGE_MS = 4.0; // of taking in results per frame, to keep typing smooth
 constexpr int RESULTS_AT_ONCE = 16;
+constexpr int LARGE_FILE_SIZE = 1000 * 1000;
+constexpr double PARSE_PAUSE_MS = 250.0;
 constexpr int FILES_PER_SEARCH_JOB = 48;
 constexpr int MAX_SEARCH_HITS = 20000;
 constexpr size_t MAX_OUTPUT_LINES = 100000;
@@ -123,6 +125,13 @@ void app_update(AppState& state)
     for (Document* document : state.documents)
     {
         document_update(*document);
+    }
+    for (Pane& pane : state.panes)
+    {
+        for (CodeView& view : pane.views)
+        {
+            code_view_follow(view, *app_document(state, view.document_id));
+        }
     }
     request_parses(state);
     if (state.project_start > 0.0 && !state.files.empty() && jobs_pending() == 0)
@@ -336,6 +345,7 @@ static void open_project(AppState& state, const std::string& path)
         remember_project(state);
         symbol_index_clear(state.index);
         state.files.clear();
+        state.short_paths.clear();
         state.tree.clear();
         state.tree_roots.clear();
         state.tree_rows.clear();
@@ -420,6 +430,19 @@ static void rescan_project(AppState& state)
 static void apply_file_list(AppState& state, std::vector<FileEntry>& entries)
 {
     std::sort(entries.begin(), entries.end(), is_path_before);
+
+    // Nearly always nothing has changed: this runs whenever the window comes to the front
+    bool is_same = entries.size() == state.files.size() && state.project_start == 0.0;
+    for (size_t i = 0; i < entries.size() && is_same; i++)
+    {
+        is_same = entries[i].write_time == state.files[i].write_time &&
+                  entries[i].path == state.files[i].path;
+    }
+    if (is_same)
+    {
+        return;
+    }
+
     size_t kept = 0;
     for (size_t i = 0; i < entries.size(); i++)
     {
@@ -488,9 +511,11 @@ static void build_tree(AppState& state)
     state.tree.clear();
     state.tree_roots.clear();
     std::unordered_map<std::string, int> folders;
+    state.short_paths.clear();
     for (const FileEntry& entry : state.files)
     {
         std::string path = app_short_path(state, entry.path);
+        state.short_paths.push_back(path);
         int parent = -1;
         size_t start = 0;
         size_t slash = path.find('\\');
@@ -594,17 +619,19 @@ static const char* file_badge(const std::string& extension)
 
 static void apply_parse(AppState& state, JobResult& result)
 {
-    Document* document = find_document(state, result.path);
     if (result.has_text)
     {
+        Document* document = app_document(state, result.document_id);
         if (document == nullptr)
         {
             return;
         }
         document->is_parsing = false;
-        document_set_symbols(*document, result.symbols, result.version);
+        document_set_parsed(*document, std::move(result.folds), std::move(result.line_states),
+                            result.version, result.change_count);
     }
-    else if (document != nullptr || result.generation != state.project_generation)
+    else if (find_document(state, result.path) != nullptr ||
+             result.generation != state.project_generation)
     {
         return; // the open one is newer than the file
     }
@@ -614,11 +641,27 @@ static void apply_parse(AppState& state, JobResult& result)
 // Have open files parsed again after edits, one job per file at a time.
 static void request_parses(AppState& state)
 {
+    state.wake_delay = -1.0;
+    double now = now_ms();
     for (Document* document : state.documents)
     {
-        if (!document->is_code || document->is_parsing ||
-            document->parsed_version == document->buffer.version)
+        int version = document->buffer.version;
+        if (!document->is_code || document->is_parsing || document->parsed_version == version)
         {
+            continue;
+        }
+
+        // A large file takes a moment to copy: do that in a pause, not between two letters
+        if (document->seen_version != version)
+        {
+            document->seen_version = version;
+            document->last_edit_time = now;
+        }
+        double left = document->last_edit_time + PARSE_PAUSE_MS - now;
+        bool is_large = text_buffer_size(document->buffer) > LARGE_FILE_SIZE;
+        if (is_large && left > 0.0 && document->parsed_version >= 0)
+        {
+            state.wake_delay = state.wake_delay < 0.0 ? left : std::min(state.wake_delay, left);
             continue;
         }
         Job job;
@@ -627,7 +670,9 @@ static void request_parses(AppState& state)
         job.paths.push_back(document->path);
         job.has_text = true;
         job.text = text_buffer_text(document->buffer);
-        job.version = document->buffer.version;
+        job.version = version;
+        job.change_count = document->buffer.changes.size();
+        job.document_id = document->id;
         document->is_parsing = true;
         jobs_push_first(std::move(job));
     }
@@ -1086,10 +1131,19 @@ static void start_search(AppState& state)
     job.generation = search.generation;
     job.needle = needle;
     job.options = search.options;
+    std::vector<const Document*> unsaved;
+    for (int i = app_next_modified(state, 0); i >= 0; i = app_next_modified(state, i + 1))
+    {
+        unsaved.push_back(state.documents[(size_t)i]);
+    }
     for (const FileEntry& entry : state.files)
     {
-        const Document* document = find_document(state, entry.path);
-        if (document != nullptr && text_buffer_is_modified(document->buffer))
+        const Document* document = nullptr;
+        for (const Document* candidate : unsaved)
+        {
+            document = candidate->path == entry.path ? candidate : document;
+        }
+        if (document != nullptr)
         {
             JobResult result;
             result.kind = JobKind::SEARCH;
@@ -1158,19 +1212,20 @@ static void go_to_definition(AppState& state, int offset)
     {
         return;
     }
-    std::string text = text_buffer_range(document->buffer, 0, offset);
-    CodeContext context = { &state.index, &document->symbols, text, document->path };
+    CodeContext context = { &state.index, &document->buffer, document->edited, offset,
+                            document->path };
     std::vector<Place> places;
     resolver_definitions(context, text_buffer_line_of(document->buffer, offset), places);
     if (places.empty())
     {
         int start = offset;
-        while (start > 0 && lexer_is_name(text[(size_t)start - 1]))
+        while (start > 0 && lexer_is_name(text_buffer_at(document->buffer, start - 1)))
         {
             start--;
         }
-        app_set_status(state,
-                       "No definition of " + text.substr((size_t)start) + " in the project");
+        app_set_status(state, "No definition of " +
+                                  text_buffer_range(document->buffer, start, offset) +
+                                  " in the project");
         return;
     }
     if (places.size() > 1)

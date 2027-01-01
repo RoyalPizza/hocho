@@ -22,6 +22,7 @@ struct IndexName
 {
     std::string text;
     std::vector<SymbolRef> refs;
+    uint32_t hash = 0;
 };
 
 struct IndexFile
@@ -29,6 +30,7 @@ struct IndexFile
     std::string path;
     uint64_t write_time = 0;
     FileSymbols symbols;
+    std::vector<int> names; // of each symbol, as a number into SymbolIndex::names
 };
 
 struct SymbolIndex
@@ -36,7 +38,7 @@ struct SymbolIndex
     std::vector<IndexFile> files;
     std::unordered_map<std::string, int> file_ids; // by files_key
     std::vector<IndexName> names;
-    std::unordered_map<std::string, int> name_ids;
+    std::vector<int> slots; // hash table of names, with linear probing; -1 is free
     std::array<std::vector<int>, 256> names_by_letter; // the first one, lower case
     int symbol_count = 0;
 };

@@ -34,7 +34,12 @@ struct TextBuffer
     std::vector<char> data;
     int gap_start = 0;
     int gap_end = 0;
-    std::vector<int> line_starts = { 0 };
+
+    // Where each line starts, in a gap buffer too. Those after its gap are counted from the end of
+    // the text, so an edit moves them all without touching them.
+    std::vector<int> lines = { 0 };
+    int lines_gap_start = 1;
+    int lines_gap_end = 1;
 
     bool is_crlf = false; // every line ended in \r\n when loaded; the text here has only \n
     bool has_bom = false;
@@ -62,6 +67,12 @@ char text_buffer_at(const TextBuffer& buffer, int position);
 // A copy of part of the text, or all of it.
 std::string text_buffer_range(const TextBuffer& buffer, int start, int end);
 std::string text_buffer_text(const TextBuffer& buffer);
+
+// All of the text in one piece, by moving the gap to an end. Valid until the next edit.
+std::string_view text_buffer_view(TextBuffer& buffer);
+
+// Move the gap to a position, so that what is on either side of it is in one piece.
+void text_buffer_move_gap(TextBuffer& buffer, int position);
 
 // The line a position is on, where a line starts, and where it ends (at its '\n').
 int text_buffer_line_of(const TextBuffer& buffer, int position);

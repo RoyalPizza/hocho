@@ -143,6 +143,7 @@ static DWORD WINAPI run_thread(void*)
         {
             run_job(job, result);
         }
+        job = Job{}; // it can hold a whole file; don't keep that until the next one
         AcquireSRWLockExclusive(&queue_lock);
         queue.running--;
         if (is_wanted)
@@ -214,7 +215,10 @@ static void run_job(const Job& job, JobResult& result)
             result.write_time = files_write_time(result.path);
             if (job.has_text)
             {
-                parser_parse(job.text, result.symbols);
+                result.change_count = job.change_count;
+                result.document_id = job.document_id;
+                parser_parse(job.text, result.symbols, &result.line_states);
+                document_find_folds(result.symbols, result.folds);
                 return;
             }
             std::string text;

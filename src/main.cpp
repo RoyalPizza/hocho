@@ -35,6 +35,7 @@ extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg
 constexpr const wchar_t* WINDOW_CLASS_NAME = L"HochoWindow";
 constexpr int INITIAL_WIDTH = 1280;
 constexpr int INITIAL_HEIGHT = 820;
+constexpr int OFF_SCREEN = -20000;
 constexpr float BASE_DPI = 96.0f;
 constexpr int FONT_ID = 2; // in hocho.rc
 constexpr float UI_FONT_SIZE = 17.0f;
@@ -62,6 +63,7 @@ struct Window
     bool is_device_lost = false;
     bool is_close_requested = false;
     bool was_activated = false;
+    bool is_driven = false;    // by a test: off the screen, and deaf to the mouse and keyboard
     void* font_data = nullptr; // Segoe UI and Yu Gothic, mapped
     void* japanese_data = nullptr;
 };
@@ -77,8 +79,9 @@ struct Options
 };
 
 static Window window;
+static std::string test_clipboard; // instead of Windows' own, which the user may be using
 
-static bool window_create(Theme theme, bool is_hidden_start);
+static bool window_create(Theme theme);
 static void window_destroy();
 static bool create_device();
 static void destroy_device();
@@ -117,8 +120,9 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
     bool is_driven = !options.drive.empty();
     bool is_profiled = !options.profile.empty();
+    window.is_driven = is_driven || is_profiled;
     if (FAILED(CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED)) || !jobs_start() ||
-        !window_create(state.settings.theme, is_driven || is_profiled))
+        !window_create(state.settings.theme))
     {
         log_error("could not start");
         MessageBoxW(nullptr, L"Hocho could not start. The log is in %APPDATA%\\Hocho.", L"Hocho",
@@ -126,7 +130,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         return 1;
     }
     load_fonts(state);
-    dialogs_set_parent(window.hwnd);
+    dialogs_set_parent(window.is_driven ? nullptr : window.hwnd);
     app_init(state, options.path);
 #ifdef HOCHO_TOOLS
     if (is_driven && !driver_start(options.drive, options.report))
@@ -270,7 +274,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
-    if (ImGui::GetCurrentContext() != nullptr &&
+    if (!window.is_driven && ImGui::GetCurrentContext() != nullptr &&
         ImGui_ImplWin32_WndProcHandler(hwnd, msg, wparam, lparam))
     {
         return 1;
@@ -320,9 +324,18 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
     return DefWindowProcW(hwnd, msg, wparam, lparam);
 }
 
-// Make the window, its device and Dear ImGui. With is_hidden_start it doesn't come to the
-// front, for tests.
-static bool window_create(Theme theme, bool is_hidden_start)
+static const char* get_test_clipboard(ImGuiContext*)
+{
+    return test_clipboard.c_str();
+}
+
+static void set_test_clipboard(ImGuiContext*, const char* text)
+{
+    test_clipboard = text;
+}
+
+// Make the window, its device and Dear ImGui.
+static bool window_create(Theme theme)
 {
     WNDCLASSEXW window_class = {};
     window_class.cbSize = sizeof(window_class);
@@ -337,15 +350,16 @@ static bool window_create(Theme theme, bool is_hidden_start)
         return false;
     }
 
-    window.hwnd = CreateWindowExW(0, WINDOW_CLASS_NAME, L"Hocho", WS_OVERLAPPEDWINDOW,
-                                  CW_USEDEFAULT, CW_USEDEFAULT, INITIAL_WIDTH, INITIAL_HEIGHT,
-                                  nullptr, nullptr, window_class.hInstance, nullptr);
+    int x = window.is_driven ? OFF_SCREEN : CW_USEDEFAULT;
+    window.hwnd = CreateWindowExW(
+        window.is_driven ? WS_EX_TOOLWINDOW : 0, WINDOW_CLASS_NAME, L"Hocho", WS_OVERLAPPEDWINDOW,
+        x, x, INITIAL_WIDTH, INITIAL_HEIGHT, nullptr, nullptr, window_class.hInstance, nullptr);
     if (window.hwnd == nullptr)
     {
         log_error("CreateWindowExW: %lu", GetLastError());
         return false;
     }
-    window.dpi_scale = is_hidden_start ? 1.0f : (float)GetDpiForWindow(window.hwnd) / BASE_DPI;
+    window.dpi_scale = window.is_driven ? 1.0f : (float)GetDpiForWindow(window.hwnd) / BASE_DPI;
     SetWindowPos(window.hwnd, nullptr, 0, 0, (int)(INITIAL_WIDTH * window.dpi_scale),
                  (int)(INITIAL_HEIGHT * window.dpi_scale),
                  SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
@@ -358,6 +372,11 @@ static bool window_create(Theme theme, bool is_hidden_start)
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
+    if (window.is_driven)
+    {
+        ImGui::GetPlatformIO().Platform_GetClipboardTextFn = get_test_clipboard;
+        ImGui::GetPlatformIO().Platform_SetClipboardTextFn = set_test_clipboard;
+    }
     int delay = 1; // the keyboard settings of Windows: 0 to 3, and 0 to 31
     DWORD speed = 31;
     SystemParametersInfoW(SPI_GETKEYBOARDDELAY, 0, &delay, 0);
@@ -370,7 +389,7 @@ static bool window_create(Theme theme, bool is_hidden_start)
         log_error("Dear ImGui could not start");
         return false;
     }
-    ShowWindow(window.hwnd, is_hidden_start ? SW_SHOWNOACTIVATE : SW_SHOWDEFAULT);
+    ShowWindow(window.hwnd, window.is_driven ? SW_SHOWNOACTIVATE : SW_SHOWDEFAULT);
     return true;
 }
 
@@ -624,7 +643,10 @@ static void wait_for_events(const AppState& state, int& active_frames, double la
     {
         timeout = BLINK_MILLISECONDS;
     }
-    (void)state;
+    if (state.wake_delay >= 0.0)
+    {
+        timeout = std::min(timeout, (DWORD)state.wake_delay + 1);
+    }
     HANDLE wake = (HANDLE)jobs_wake_event();
     DWORD result =
         MsgWaitForMultipleObjectsEx(1, &wake, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);

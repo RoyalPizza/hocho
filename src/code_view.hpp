@@ -74,6 +74,9 @@ struct CodeViewResult
 // Draw the view over the rest of the current window and handle its input.
 CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeViewInput& input);
 
+// Move the cursor along with edits made through other views.
+void code_view_follow(CodeView& view, const Document& document);
+
 // Put the cursor somewhere and scroll there.
 void code_view_go_to(CodeView& view, Document& document, int offset);
 void code_view_go_to_line(CodeView& view, Document& document, int line, int column);

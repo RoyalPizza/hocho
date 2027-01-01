@@ -2,6 +2,9 @@
 
 #include "lexer.hpp"
 
+#include <emmintrin.h>
+#include <intrin.h>
+
 #include <algorithm>
 #include <cstring>
 
@@ -13,10 +16,22 @@ constexpr int SCORE_IN_NAME = 4;
 constexpr int SCORE_NAME_START = 20;
 constexpr int SCORE_WHOLE_NAME = 40;
 
+// The first and last letter of what is searched for, in both cases.
+struct Candidates
+{
+    char first_lower = 0;
+    char first_upper = 0;
+    char last_lower = 0;
+    char last_upper = 0;
+    size_t last_offset = 0;
+};
+
 static char to_lower(char c);
 static char to_upper(char c);
 static bool is_match(const char* text, std::string_view needle, bool is_case_sensitive);
-static const char* next_candidate(const char* from, const char* end, char lower, char upper);
+static void make_candidates(Candidates& candidates, std::string_view needle,
+                            bool is_case_sensitive);
+static const char* next_candidate(const char* from, const char* end, const Candidates& candidates);
 
 void search_find(std::string_view text, std::string_view needle, const SearchOptions& options,
                  int max_count, std::vector<int>& positions)
@@ -26,11 +41,11 @@ void search_find(std::string_view text, std::string_view needle, const SearchOpt
     {
         return;
     }
-    char lower = options.is_case_sensitive ? needle[0] : to_lower(needle[0]);
-    char upper = options.is_case_sensitive ? needle[0] : to_upper(needle[0]);
     const char* begin = text.data();
     const char* end = begin + text.size() - needle.size() + 1;
-    const char* at = next_candidate(begin, end, lower, upper);
+    Candidates candidates = {};
+    make_candidates(candidates, needle, options.is_case_sensitive);
+    const char* at = next_candidate(begin, end, candidates);
     while (at != nullptr && (int)positions.size() < max_count)
     {
         bool is_found = is_match(at, needle, options.is_case_sensitive);
@@ -45,7 +60,7 @@ void search_find(std::string_view text, std::string_view needle, const SearchOpt
         {
             positions.push_back((int)(at - begin));
         }
-        at = next_candidate(at + (is_found ? needle.size() : 1), end, lower, upper);
+        at = next_candidate(at + (is_found ? needle.size() : 1), end, candidates);
     }
 }
 
@@ -164,19 +179,54 @@ static bool is_match(const char* text, std::string_view needle, bool is_case_sen
     return true;
 }
 
-static const char* next_candidate(const char* from, const char* end, char lower, char upper)
+static void make_candidates(Candidates& candidates, std::string_view needle,
+                            bool is_case_sensitive)
 {
-    if (from >= end)
+    char first = needle.front();
+    char last = needle.back();
+    candidates.first_lower = is_case_sensitive ? first : to_lower(first);
+    candidates.first_upper = is_case_sensitive ? first : to_upper(first);
+    candidates.last_lower = is_case_sensitive ? last : to_lower(last);
+    candidates.last_upper = is_case_sensitive ? last : to_upper(last);
+    candidates.last_offset = needle.size() - 1;
+}
+
+// The next place where both the first and the last letter fit, or nullptr. Looks at 16 places
+// at a time: this is where a search spends its time.
+static const char* next_candidate(const char* from, const char* end, const Candidates& candidates)
+{
+    const __m128i first_lower = _mm_set1_epi8(candidates.first_lower);
+    const __m128i first_upper = _mm_set1_epi8(candidates.first_upper);
+    const __m128i last_lower = _mm_set1_epi8(candidates.last_lower);
+    const __m128i last_upper = _mm_set1_epi8(candidates.last_upper);
+    while (from + sizeof(__m128i) <= end)
     {
-        return nullptr;
+        __m128i first = _mm_loadu_si128((const __m128i*)from);
+        __m128i last = _mm_loadu_si128((const __m128i*)(from + candidates.last_offset));
+        __m128i is_first =
+            _mm_or_si128(_mm_cmpeq_epi8(first, first_lower), _mm_cmpeq_epi8(first, first_upper));
+        __m128i is_last =
+            _mm_or_si128(_mm_cmpeq_epi8(last, last_lower), _mm_cmpeq_epi8(last, last_upper));
+        unsigned long fits = (unsigned long)_mm_movemask_epi8(_mm_and_si128(is_first, is_last));
+        if (fits != 0)
+        {
+            unsigned long index = 0;
+            _BitScanForward(&index, fits);
+            return from + index;
+        }
+        from += sizeof(__m128i);
     }
-    if (lower == upper)
+    while (from < end)
     {
-        return (const char*)memchr(from, lower, (size_t)(end - from));
-    }
-    while (from < end && *from != lower && *from != upper)
-    {
+        char first = *from;
+        char last = from[candidates.last_offset];
+        bool is_fitting = (first == candidates.first_lower || first == candidates.first_upper) &&
+                          (last == candidates.last_lower || last == candidates.last_upper);
+        if (is_fitting)
+        {
+            return from;
+        }
         from++;
     }
-    return from < end ? from : nullptr;
+    return nullptr;
 }

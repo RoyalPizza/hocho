@@ -1,5 +1,6 @@
 #pragma once
 
+#include "document.hpp"
 #include "parser.hpp"
 #include "symbol_index.hpp"
 
@@ -14,8 +15,9 @@
 struct CodeContext
 {
     const SymbolIndex* index = nullptr;
-    const FileSymbols* file = nullptr; // the file being edited, up to date
-    std::string_view text;             // from the start of that file to the cursor
+    const TextBuffer* buffer = nullptr;
+    EditedRange edited; // since the file's symbols were found
+    int cursor = 0;
     std::string path;
 };
 

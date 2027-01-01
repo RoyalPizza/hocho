@@ -37,7 +37,9 @@ struct Parser
     FileSymbols* file = nullptr;
 };
 
-static void tokenize(Parser& parser);
+static void tokenize(Parser& parser, std::vector<LexState>* line_states);
+static void find_bodies(FileSymbols& file);
+static bool is_body_before(const Body& a, const Body& b);
 static void handle_directive(Parser& parser, std::string_view line, int line_start,
                              int line_number, const std::vector<Token>& tokens, size_t first,
                              std::vector<Branch>& branches, int& depth);
@@ -76,18 +78,58 @@ static void parse_parameters(const Parser& parser, int open, std::vector<Local>&
 static void add_local(const Parser& parser, int type_start, int type_end, int name,
                       std::vector<Local>& locals);
 
-void parser_parse(std::string_view text, FileSymbols& file)
+void parser_parse(std::string_view text, FileSymbols& file, std::vector<LexState>* line_states)
 {
     file = FileSymbols{};
     Parser parser;
     parser.text = text;
     parser.file = &file;
-    tokenize(parser);
+    tokenize(parser, line_states);
     while (parser.i < token_count(parser))
     {
         parse_scope(parser, -1, {});
         parser.i++; // a '}' too many
     }
+    for (Symbol& symbol : file.symbols)
+    {
+        symbol.name_hash = parser_hash(parser_text(file, symbol.name));
+    }
+    find_bodies(file);
+}
+
+int parser_body_at(const FileSymbols& file, int offset)
+{
+    // The last one that starts before, or one it is in
+    int first = 0;
+    int last = (int)file.bodies.size();
+    while (first < last)
+    {
+        int middle = (first + last) / 2;
+        if (file.bodies[(size_t)middle].start < offset)
+        {
+            first = middle + 1;
+        }
+        else
+        {
+            last = middle;
+        }
+    }
+    int body = first - 1;
+    while (body >= 0 && file.bodies[(size_t)body].body_end < offset)
+    {
+        body = file.bodies[(size_t)body].outer;
+    }
+    return body;
+}
+
+uint32_t parser_hash(std::string_view name)
+{
+    uint32_t hash = 2166136261u; // FNV-1a
+    for (char c : name)
+    {
+        hash = (hash ^ (unsigned char)c) * 16777619u;
+    }
+    return hash;
 }
 
 void parser_locals(std::string_view text, std::vector<Local>& locals)
@@ -97,7 +139,7 @@ void parser_locals(std::string_view text, std::vector<Local>& locals)
     parser.text = text;
     FileSymbols unused; // macros defined inside the function
     parser.file = &unused;
-    tokenize(parser);
+    tokenize(parser, nullptr);
 
     // The first '(' with a name before it starts the parameters; the body is the next '{'
     int count = token_count(parser);
@@ -175,7 +217,36 @@ std::string_view parser_text(const FileSymbols& file, PoolText text)
 // Tokens of the whole file, without comments and # lines
 // -------------------------------------------------------------------------
 
-static void tokenize(Parser& parser)
+static void find_bodies(FileSymbols& file)
+{
+    for (int i = 0; i < (int)file.symbols.size(); i++)
+    {
+        const Symbol& symbol = file.symbols[(size_t)i];
+        bool has_body = symbol.body_end > symbol.body_start &&
+                        (symbol.kind == SymbolKind::FUNCTION || symbol.kind == SymbolKind::STRUCT);
+        if (has_body)
+        {
+            file.bodies.push_back({ symbol.start, symbol.body_start, symbol.body_end, i, -1 });
+        }
+    }
+    std::sort(file.bodies.begin(), file.bodies.end(), is_body_before);
+    for (int i = 1; i < (int)file.bodies.size(); i++)
+    {
+        int outer = i - 1;
+        while (outer >= 0 && file.bodies[(size_t)outer].body_end <= file.bodies[(size_t)i].start)
+        {
+            outer = file.bodies[(size_t)outer].outer;
+        }
+        file.bodies[(size_t)i].outer = outer;
+    }
+}
+
+static bool is_body_before(const Body& a, const Body& b)
+{
+    return a.start != b.start ? a.start < b.start : a.body_end > b.body_end;
+}
+
+static void tokenize(Parser& parser, std::vector<LexState>* line_states)
 {
     std::vector<Token> line_tokens;
     std::vector<Branch> branches;
@@ -193,6 +264,10 @@ static void tokenize(Parser& parser)
         }
         std::string_view line = parser.text.substr(position, end - position);
         line_tokens.clear();
+        if (line_states != nullptr)
+        {
+            line_states->push_back(state);
+        }
         state = lexer_line(line, state, line_tokens);
         for (size_t i = 0; i < line_tokens.size(); i++)
         {

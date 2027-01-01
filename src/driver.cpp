@@ -40,6 +40,8 @@ struct Driver
     double longest_frame = 0.0;       // of all of them
     double busy_time = 0.0;
     bool has_input = false; // in this frame
+
+    int monkey_steps = 0; // random keys and clicks still to come
 };
 
 static Driver driver;
@@ -49,6 +51,9 @@ static void press(const std::string& chord);
 static ImGuiKey key_from_name(const std::string& name);
 static void click(const std::string& arguments, bool is_ctrl);
 static void report_measured();
+static void play_monkey(AppState& state);
+static void check_state(AppState& state);
+static void fail(const std::string& what);
 static void expect(AppState& state, const std::string& arguments);
 static std::string fact(AppState& state, const std::string& what, const std::string& value);
 static void split_word(const std::string& text, std::string& word, std::string& rest);
@@ -107,6 +112,13 @@ void driver_update(AppState& state)
         driver.has_input = true;
         driver.typing.erase(0, len);
         driver.wait = driver.typing.empty() ? FRAMES_AFTER_INPUT : 0;
+        return;
+    }
+    if (driver.monkey_steps > 0)
+    {
+        driver.monkey_steps--;
+        check_state(state);
+        play_monkey(state);
         return;
     }
     if (driver.wait > 0)
@@ -258,6 +270,14 @@ static void run_line(AppState& state, const std::string& line)
                             (size_t)atoi(count.c_str()), repeated);
         driver.wait = 0;
     }
+    else if (command == "monkey")
+    {
+        std::string count;
+        std::string seed;
+        split_word(rest, count, seed);
+        driver.monkey_steps = atoi(count.c_str());
+        srand((unsigned)atoi(seed.c_str()));
+    }
     else if (command == "measure")
     {
         driver.measured = rest;
@@ -365,6 +385,184 @@ static void click(const std::string& arguments, bool is_ctrl)
     io.AddMouseButtonEvent(0, true);
     driver.has_input = true;
     driver.is_mouse_down = true;
+}
+
+// One random thing a person could do.
+static void play_monkey(AppState& state)
+{
+    constexpr const char* CHORDS[] = { "enter",
+                                       "enter",
+                                       "tab",
+                                       "shift+tab",
+                                       "backspace",
+                                       "backspace",
+                                       "delete",
+                                       "ctrl+backspace",
+                                       "ctrl+delete",
+                                       "left",
+                                       "right",
+                                       "up",
+                                       "down",
+                                       "shift+left",
+                                       "shift+right",
+                                       "shift+up",
+                                       "shift+down",
+                                       "ctrl+left",
+                                       "ctrl+right",
+                                       "ctrl+shift+left",
+                                       "ctrl+shift+right",
+                                       "home",
+                                       "end",
+                                       "ctrl+home",
+                                       "ctrl+end",
+                                       "ctrl+shift+home",
+                                       "ctrl+shift+end",
+                                       "pageup",
+                                       "pagedown",
+                                       "shift+pageup",
+                                       "shift+pagedown",
+                                       "ctrl+a",
+                                       "ctrl+z",
+                                       "ctrl+z",
+                                       "ctrl+z",
+                                       "ctrl+y",
+                                       "ctrl+x",
+                                       "ctrl+c",
+                                       "ctrl+v",
+                                       "ctrl+f",
+                                       "ctrl+shift+f",
+                                       "ctrl+p",
+                                       "ctrl+m",
+                                       "ctrl+s",
+                                       "ctrl+space",
+                                       "escape",
+                                       "escape",
+                                       "alt+left",
+                                       "f12",
+                                       "o",
+                                       "a" };
+    constexpr const char* TEXTS[] = { "{",
+                                      "}",
+                                      "(",
+                                      ")",
+                                      "player.",
+                                      "Player& p",
+                                      "/*",
+                                      "*/",
+                                      "//",
+                                      "\"",
+                                      "'",
+                                      "R\"(",
+                                      ")\"",
+                                      "#if 0",
+                                      "#define X",
+                                      "#endif",
+                                      "struct A { int b; };",
+                                      "void f() {",
+                                      "Team::",
+                                      "->",
+                                      "game_",
+                                      "\xE5\x90\x8D",
+                                      "\xF0\x9F\x8D\x95",
+                                      "x",
+                                      ";",
+                                      ",",
+                                      " ",
+                                      "<",
+                                      ">",
+                                      "\\",
+                                      "a\tb" };
+    int dice = rand() % 100;
+    if (dice < 45)
+    {
+        press(CHORDS[(size_t)rand() % IM_ARRAYSIZE(CHORDS)]);
+    }
+    else if (dice < 75)
+    {
+        driver.typing = TEXTS[(size_t)rand() % IM_ARRAYSIZE(TEXTS)];
+    }
+    else if (dice < 93)
+    {
+        ImVec2 size = ImGui::GetIO().DisplaySize;
+        std::string place =
+            std::to_string(rand() % (int)size.x) + " " + std::to_string(rand() % (int)size.y);
+        click(place, dice >= 90);
+    }
+    else if (dice < 96)
+    {
+        ImGui::GetIO().AddMouseWheelEvent(0.0f, (float)(rand() % 9 - 4));
+    }
+    else if (!state.files.empty())
+    {
+        Request request;
+        request.kind = dice == 99 ? RequestKind::SPLIT : RequestKind::OPEN;
+        request.path = state.files[(size_t)rand() % state.files.size()].path;
+        request.line = rand() % 40;
+        state.requests.push_back(request);
+    }
+}
+
+// What must always be true, whatever was done.
+static void check_state(AppState& state)
+{
+    for (const Pane& pane : state.panes)
+    {
+        for (const CodeView& view : pane.views)
+        {
+            const Document* document = app_document(state, view.document_id);
+            if (document == nullptr)
+            {
+                fail("a view without a document");
+                continue;
+            }
+            int size = text_buffer_size(document->buffer);
+            if (view.cursor < 0 || view.cursor > size || view.anchor < 0 || view.anchor > size)
+            {
+                fail("a cursor outside the text");
+            }
+        }
+    }
+    for (Document* document : state.documents)
+    {
+        int line_count = text_buffer_line_count(document->buffer);
+        if ((int)document->line_states.size() != line_count ||
+            document->valid_states > line_count || document->valid_states < 1)
+        {
+            fail("line states don't fit the lines");
+            continue;
+        }
+        std::vector<Token> tokens;
+        std::string scratch;
+        LexState lex_state;
+        for (int line = 0; line < document->valid_states; line++)
+        {
+            if (document->line_states[(size_t)line].value != lex_state.value)
+            {
+                fail("line " + std::to_string(line + 1) + " starts in the wrong state");
+                break;
+            }
+            tokens.clear();
+            lex_state =
+                lexer_line(text_buffer_line(document->buffer, line, scratch), lex_state, tokens);
+        }
+        for (const HiddenLines& hidden : document_hidden(*document))
+        {
+            if (hidden.first < 1 || hidden.last >= line_count || hidden.first > hidden.last)
+            {
+                fail("hidden lines that aren't there");
+            }
+        }
+    }
+}
+
+static void fail(const std::string& what)
+{
+    driver.failures++;
+    if (driver.failures <= 3)
+    {
+        driver.report += "FAILED: line " + std::to_string(driver.next) + ": " + what + " (" +
+                         std::to_string(driver.monkey_steps) + " steps left)\n";
+    }
 }
 
 // Write "time|name|presses|typical|95%|longest press|longest frame|all work", in ms.

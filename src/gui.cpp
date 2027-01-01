@@ -42,7 +42,7 @@ static void draw_panes(AppState& state, ImVec2 size);
 static void draw_pane(AppState& state, int index);
 static void draw_welcome(AppState& state);
 static void draw_find_bar(AppState& state, CodeView& view, Document& document);
-static void update_matches(FindBar& find, const Document& document);
+static void update_matches(FindBar& find, Document& document);
 static void go_to_match(FindBar& find, CodeView& view, Document& document, int direction,
                         bool is_focus_kept);
 static void replace_match(FindBar& find, CodeView& view, Document& document);
@@ -742,6 +742,7 @@ static void draw_pane(AppState& state, int index)
     pane.active = std::clamp(pane.active, 0, (int)pane.views.size() - 1);
     CodeView& view = pane.views[(size_t)pane.active];
     Document& document = *app_document(state, view.document_id);
+    code_view_follow(view, document);
     bool is_finding = state.find.is_open && index == state.active_pane;
     if (is_finding)
     {
@@ -906,7 +907,7 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
     }
 }
 
-static void update_matches(FindBar& find, const Document& document)
+static void update_matches(FindBar& find, Document& document)
 {
     bool is_same = find.document_id == document.id && find.version == document.buffer.version &&
                    find.searched == find.needle.data() &&
@@ -920,7 +921,7 @@ static void update_matches(FindBar& find, const Document& document)
     find.version = document.buffer.version;
     find.searched = find.needle.data();
     find.searched_options = find.options;
-    search_find(text_buffer_text(document.buffer), find.searched, find.options, MAX_MATCHES,
+    search_find(text_buffer_view(document.buffer), find.searched, find.options, MAX_MATCHES,
                 find.matches);
 }
 
@@ -1385,16 +1386,20 @@ static void update_picker(AppState& state)
     int count = is_files ? (int)state.files.size() : (int)picker.places.size();
     for (int i = 0; i < count; i++)
     {
-        std::string text =
-            is_files ? app_short_path(state, state.files[(size_t)i].path)
-                     : picker.places[(size_t)i].signature + " " + picker.places[(size_t)i].path;
+        std::string place;
+        if (!is_files)
+        {
+            place = picker.places[(size_t)i].signature + " " + picker.places[(size_t)i].path;
+        }
+        const std::string& text = is_files ? state.short_paths[(size_t)i] : place;
         int score = typed.empty() ? 0 : search_score_path(text, typed);
         if (score >= 0 || typed.empty())
         {
             scored.push_back({ -score, i });
         }
     }
-    std::sort(scored.begin(), scored.end());
+    size_t shown = std::min(scored.size(), (size_t)MAX_PICKER_ITEMS);
+    std::partial_sort(scored.begin(), scored.begin() + (long long)shown, scored.end());
     for (size_t i = 0; i < scored.size() && i < (size_t)MAX_PICKER_ITEMS; i++)
     {
         picker.items.push_back(scored[i].second);

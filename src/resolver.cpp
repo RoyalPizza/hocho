@@ -11,6 +11,7 @@ constexpr int MAX_DEPTH = 8; // typedefs, base classes and initializers followed
 constexpr int MAX_SUGGESTIONS = 200;
 constexpr int MAX_SIGNATURES = 6;
 constexpr int MAX_CONTEXT = 20000; // bytes read before the cursor outside functions
+constexpr int MAX_FUNCTION = 300000; // bytes
 constexpr int SCORE_LOCAL = 400;
 constexpr int SCORE_MEMBER = 300;
 constexpr int SCORE_SAME_FILE = 200;
@@ -84,6 +85,16 @@ struct CodeToken
     TokenKind kind = TokenKind::PUNCTUATION;
 };
 
+// A suggestion before it is known to be one of the best: nothing is copied yet.
+struct Candidate
+{
+    std::string_view text;
+    std::string_view signature;
+    SymbolKind kind = SymbolKind::VARIABLE;
+    bool is_keyword = false;
+    int score = 0;
+};
+
 struct TypeRef
 {
     std::string name; // empty: not known
@@ -94,7 +105,8 @@ struct TypeRef
 struct Scope
 {
     const CodeContext* context = nullptr;
-    int start = 0; // of the function around the cursor, or some lines before it
+    int start = 0;    // of the function around the cursor, or some lines before it
+    std::string text; // from there to the cursor
     std::vector<CodeToken> tokens;
     std::vector<Local> locals;
     std::string owner; // the struct whose function this is, or empty
@@ -115,11 +127,11 @@ static int match_back(const std::vector<CodeToken>& tokens, int begin, int close
 static int chain_start(const std::vector<CodeToken>& tokens, int begin, int last);
 static bool has_type(const char* types, std::string_view type);
 static bool starts_with(std::string_view text, std::string_view prefix, bool& is_same_case);
-static void add_suggestion(std::vector<Suggestion>& suggestions, std::string_view text,
+static void add_suggestion(std::vector<Candidate>& candidates, std::string_view text,
                            std::string_view signature, SymbolKind kind, int score,
                            std::string_view prefix);
-static void sort_suggestions(std::vector<Suggestion>& suggestions);
-static bool is_better(const Suggestion& a, const Suggestion& b);
+static void take_best(std::vector<Candidate>& candidates, std::vector<Suggestion>& suggestions);
+static bool is_better(const Candidate& a, const Candidate& b);
 static void find_targets(const Scope& scope, int last, std::vector<SymbolRef>& targets,
                          const Local*& local);
 static Place to_place(const SymbolIndex& index, SymbolRef ref);
@@ -128,7 +140,8 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
                        int& replace_start)
 {
     suggestions.clear();
-    replace_start = (int)context.text.size();
+    replace_start = context.cursor;
+    std::vector<Candidate> candidates;
     Scope scope;
     read_scope(context, scope);
     if (is_in_text(scope) || scope.tokens.empty())
@@ -141,8 +154,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
     int last = (int)tokens.size() - 1;
     std::string_view prefix;
     const CodeToken& typed = tokens[last];
-    bool is_touching =
-        scope.start + typed.start + (int)typed.text.size() == (int)context.text.size();
+    bool is_touching = scope.start + typed.start + (int)typed.text.size() == context.cursor;
     bool is_word = typed.kind == TokenKind::IDENTIFIER || typed.kind == TokenKind::KEYWORD ||
                    typed.kind == TokenKind::TYPE_KEYWORD;
     if (is_touching && is_word)
@@ -173,7 +185,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
             std::string_view name = symbol_index_text(index, ref, symbol.name);
             if (name[0] != '~' && name.substr(0, 8) != "operator")
             {
-                add_suggestion(suggestions, name, symbol_index_text(index, ref, symbol.signature),
+                add_suggestion(candidates, name, symbol_index_text(index, ref, symbol.signature),
                                symbol.kind, SCORE_MEMBER, prefix);
             }
         }
@@ -181,7 +193,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         {
             if (members.empty() && before != "::" && has_type(member.types, type.name))
             {
-                add_suggestion(suggestions, member.name, member.signature, SymbolKind::FUNCTION,
+                add_suggestion(candidates, member.name, member.signature, SymbolKind::FUNCTION,
                                SCORE_MEMBER, prefix);
             }
         }
@@ -196,13 +208,13 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
                 const Symbol& symbol = symbol_index_symbol(index, ref);
                 if (symbol.kind == SymbolKind::MEMBER)
                 {
-                    add_suggestion(suggestions, index.names[id].text,
+                    add_suggestion(candidates, index.names[id].text,
                                    symbol_index_text(index, ref, symbol.signature), symbol.kind,
                                    SCORE_PROJECT, prefix);
                 }
             }
         }
-        sort_suggestions(suggestions);
+        take_best(candidates, suggestions);
         return;
     }
 
@@ -217,7 +229,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
     for (size_t i = scope.locals.size(); i-- > 0;)
     {
         const Local& local = scope.locals[i];
-        add_suggestion(suggestions, local.name, local.signature, SymbolKind::VARIABLE, SCORE_LOCAL,
+        add_suggestion(candidates, local.name, local.signature, SymbolKind::VARIABLE, SCORE_LOCAL,
                        prefix);
     }
     if (!scope.owner.empty())
@@ -227,7 +239,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         for (SymbolRef ref : members)
         {
             const Symbol& symbol = symbol_index_symbol(index, ref);
-            add_suggestion(suggestions, symbol_index_text(index, ref, symbol.name),
+            add_suggestion(candidates, symbol_index_text(index, ref, symbol.name),
                            symbol_index_text(index, ref, symbol.signature), symbol.kind,
                            SCORE_MEMBER, prefix);
         }
@@ -256,24 +268,24 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         if (best.file >= 0)
         {
             const Symbol& symbol = symbol_index_symbol(index, best);
-            add_suggestion(suggestions, name.text,
-                           symbol_index_text(index, best, symbol.signature), symbol.kind,
-                           best.file == own_file ? SCORE_SAME_FILE : SCORE_PROJECT, prefix);
+            add_suggestion(candidates, name.text, symbol_index_text(index, best, symbol.signature),
+                           symbol.kind, best.file == own_file ? SCORE_SAME_FILE : SCORE_PROJECT,
+                           prefix);
         }
     }
     if ((int)prefix.size() >= MIN_KEYWORD_PREFIX)
     {
         for (const char* keyword : SUGGESTED_KEYWORDS)
         {
-            size_t count = suggestions.size();
-            add_suggestion(suggestions, keyword, "", SymbolKind::MACRO, SCORE_KEYWORD, prefix);
-            if (suggestions.size() > count)
+            size_t count = candidates.size();
+            add_suggestion(candidates, keyword, "", SymbolKind::MACRO, SCORE_KEYWORD, prefix);
+            if (candidates.size() > count)
             {
-                suggestions.back().is_keyword = true;
+                candidates.back().is_keyword = true;
             }
         }
     }
-    sort_suggestions(suggestions);
+    take_best(candidates, suggestions);
 }
 
 void resolver_definitions(const CodeContext& context, int line, std::vector<Place>& places)
@@ -433,41 +445,55 @@ bool resolver_call(const CodeContext& context, std::vector<std::string>& signatu
 static void read_scope(const CodeContext& context, Scope& scope)
 {
     scope.context = &context;
-    int cursor = (int)context.text.size();
-    int found = -1;
-    for (int i = 0; i < (int)context.file->symbols.size(); i++)
+    const SymbolIndex& index = *context.index;
+    int number = symbol_index_file(index, context.path);
+    int function = -1;
+    if (number >= 0)
     {
-        const Symbol& symbol = context.file->symbols[i];
-        if (symbol.body_end <= symbol.body_start || cursor <= symbol.start ||
-            cursor > symbol.body_end)
+        // From the innermost body outward, up to a function or else a struct
+        const FileSymbols& file = index.files[(size_t)number].symbols;
+        int cursor = document_to_parsed(context.edited, context.cursor);
+        int body = parser_body_at(file, cursor);
+        while (body >= 0 && function < 0)
         {
-            continue;
-        }
-        if (symbol.kind == SymbolKind::FUNCTION)
-        {
-            found = i;
-            scope.owner = parser_text(*context.file, symbol.container);
-        }
-        else if (symbol.kind == SymbolKind::STRUCT && cursor > symbol.body_start)
-        {
-            scope.owner = parser_text(*context.file, symbol.name);
+            const Body& around = file.bodies[(size_t)body];
+            const Symbol& symbol = file.symbols[(size_t)around.symbol];
+            bool is_inside = cursor > around.body_start;
+            if (symbol.kind == SymbolKind::FUNCTION)
+            {
+                function = around.symbol;
+                scope.owner = symbol.container.len > 0 ? parser_text(file, symbol.container)
+                                                       : std::string_view(scope.owner);
+                scope.start = document_from_parsed(context.edited, symbol.start);
+            }
+            else if (is_inside && scope.owner.empty())
+            {
+                scope.owner = parser_text(file, symbol.name);
+            }
+            body = around.outer;
         }
     }
 
-    if (found >= 0)
+    // Far apart edits since the last parse can make this the wrong function, a long way up
+    if (function >= 0 && context.cursor - scope.start > MAX_FUNCTION)
     {
-        scope.start = context.file->symbols[found].start;
-        parser_locals(context.text.substr((size_t)scope.start), scope.locals);
+        function = -1;
+        scope.owner.clear();
     }
-    else
+    if (function < 0)
     {
-        scope.start = std::max(0, cursor - MAX_CONTEXT);
-        while (scope.start > 0 && context.text[(size_t)scope.start - 1] != '\n')
-        {
-            scope.start--;
-        }
+        scope.start = std::max(0, context.cursor - MAX_CONTEXT);
+        scope.start = text_buffer_line_start(*context.buffer,
+                                             text_buffer_line_of(*context.buffer, scope.start));
+        scope.start = std::max(scope.start, context.cursor - MAX_CONTEXT * 2);
     }
-    lex(context.text.substr((size_t)scope.start), scope.tokens);
+    scope.start = std::min(scope.start, context.cursor);
+    scope.text = text_buffer_range(*context.buffer, scope.start, context.cursor);
+    if (function >= 0)
+    {
+        parser_locals(scope.text, scope.locals);
+    }
+    lex(scope.text, scope.tokens);
 }
 
 static void lex(std::string_view text, std::vector<CodeToken>& tokens)
@@ -503,7 +529,7 @@ static bool is_in_text(const Scope& scope)
     }
     const CodeToken& last = scope.tokens.back();
     int end = scope.start + last.start + (int)last.text.size();
-    if (end != (int)scope.context->text.size())
+    if (end != scope.context->cursor)
     {
         return false;
     }
@@ -931,7 +957,7 @@ static bool starts_with(std::string_view text, std::string_view prefix, bool& is
     return true;
 }
 
-static void add_suggestion(std::vector<Suggestion>& suggestions, std::string_view text,
+static void add_suggestion(std::vector<Candidate>& candidates, std::string_view text,
                            std::string_view signature, SymbolKind kind, int score,
                            std::string_view prefix)
 {
@@ -940,37 +966,34 @@ static void add_suggestion(std::vector<Suggestion>& suggestions, std::string_vie
     {
         return;
     }
-    Suggestion suggestion;
-    suggestion.text = text;
-    suggestion.signature = signature;
-    suggestion.kind = kind;
-    suggestion.score = score + (is_same_case ? SCORE_SAME_CASE : 0);
-    suggestions.push_back(std::move(suggestion));
+    candidates.push_back(
+        { text, signature, kind, false, score + (is_same_case ? SCORE_SAME_CASE : 0) });
 }
 
 // Best first, each name once.
-static void sort_suggestions(std::vector<Suggestion>& suggestions)
+static void take_best(std::vector<Candidate>& candidates, std::vector<Suggestion>& suggestions)
 {
-    std::sort(suggestions.begin(), suggestions.end(), is_better);
-    std::unordered_map<std::string, bool> seen;
-    size_t kept = 0;
-    for (size_t i = 0; i < suggestions.size() && kept < (size_t)MAX_SUGGESTIONS; i++)
+    // Twice as many as are shown, as some names come more than once
+    size_t count = std::min(candidates.size(), (size_t)MAX_SUGGESTIONS * 2);
+    std::partial_sort(candidates.begin(), candidates.begin() + (long long)count, candidates.end(),
+                      is_better);
+    for (size_t i = 0; i < count && suggestions.size() < (size_t)MAX_SUGGESTIONS; i++)
     {
-        if (seen[suggestions[i].text])
+        const Candidate& candidate = candidates[i];
+        bool is_known = false;
+        for (const Suggestion& suggestion : suggestions)
         {
-            continue;
+            is_known = is_known || suggestion.text == candidate.text;
         }
-        seen[suggestions[i].text] = true;
-        if (kept != i)
+        if (!is_known)
         {
-            suggestions[kept] = std::move(suggestions[i]);
+            suggestions.push_back({ std::string(candidate.text), std::string(candidate.signature),
+                                    candidate.kind, candidate.is_keyword, candidate.score });
         }
-        kept++;
     }
-    suggestions.resize(kept);
 }
 
-static bool is_better(const Suggestion& a, const Suggestion& b)
+static bool is_better(const Candidate& a, const Candidate& b)
 {
     if (a.score != b.score)
     {

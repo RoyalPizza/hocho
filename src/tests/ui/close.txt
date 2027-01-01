@@ -11,6 +11,7 @@ expect modified yes
 expect tabs 1
 click 75 40
 wait 6
+shot {shots}/close2.bmp
 click 626 422
 wait 6
 expect file no file

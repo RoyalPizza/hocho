@@ -27,6 +27,10 @@ void dialogs_set_parent(void* hwnd)
 
 bool dialogs_open_file(const std::string& directory, std::string& path)
 {
+    if (parent == nullptr)
+    {
+        return false;
+    }
     IFileDialog* dialog = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
                                   IID_PPV_ARGS(&dialog));
@@ -43,6 +47,10 @@ bool dialogs_open_file(const std::string& directory, std::string& path)
 
 bool dialogs_new_file(const std::string& directory, bool is_project, std::string& path)
 {
+    if (parent == nullptr)
+    {
+        return false;
+    }
     IFileDialog* dialog = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
                                   IID_PPV_ARGS(&dialog));

@@ -175,7 +175,9 @@ struct AppState
     int project_generation = 0;
     double project_start = 0.0; // ms, of reading it; 0 once that is done
     int current_command = 0;
-    std::vector<FileEntry> files; // of the project, by path
+    std::vector<FileEntry> files;         // of the project, by path
+    std::vector<std::string> short_paths; // of the same files, from the project's folder
+    double wake_delay = -1.0;             // ms until there is work to do without any input, or -1
     std::vector<TreeNode> tree;
     std::vector<int> tree_roots;
     std::vector<TreeRow> tree_rows; // what is visible with the folders open as they are

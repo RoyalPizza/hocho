@@ -13,6 +13,7 @@
 //   external <path> <text> (write a file as another program would, then come to the front)
 //   line <number>         (go there in the active file)             repeat <count> <command>
 //   measure <name>        (time the frames that got input, until done)     done
+//   monkey <count> <seed> (random keys and clicks, checking that all stays in order)
 //   memory <name>         (note how much is in use)
 //   expect <what> <value>  with what: file line column text modified tabs panes errors
 //                          warnings exit status selection underlined hits completion hint

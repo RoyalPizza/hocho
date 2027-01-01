@@ -1,11 +1,13 @@
 @echo off
 setlocal
 
-rem Usage: build.bat [release|test|parse]
+rem Usage: build.bat [release|test|parse|asan]
 rem   (nothing)  debug build of bin\hocho.exe
 rem   release    optimized build of bin\hocho.exe
 rem   test       builds and runs the tests
 rem   parse      optimized bin\hocho_parse.exe: runs the parser over folders and reports
+
+rem   asan       bin\hocho_asan.exe, with AddressSanitizer; asan test: the tests with it
 
 rem Find MSVC via vswhere unless cl is already on PATH
 where cl >nul 2>nul
@@ -23,6 +25,10 @@ set CONFIG=debug
 if "%1"=="release" set CONFIG=release
 if "%1"=="test" set CONFIG=test
 if "%1"=="parse" set CONFIG=parse
+if "%1"=="asan" set CONFIG=asan
+set EXE=hocho
+if "%1"=="asan" set EXE=hocho_asan
+if "%1"=="asan" if "%2"=="test" set CONFIG=asan-test
 
 set OBJ=obj\%CONFIG%
 if not exist bin mkdir bin
@@ -36,6 +42,9 @@ set CFG=/Od /Zi /RTC1 /MTd /D_DEBUG /DHOCHO_TOOLS
 set LINKCFG=/DEBUG
 if "%CONFIG%"=="release" set CFG=/O2 /MT /DNDEBUG /DHOCHO_TOOLS
 if "%CONFIG%"=="release" set LINKCFG=/OPT:REF /OPT:ICF
+if "%CONFIG:~0,4%"=="asan" set CFG=/O1 /Zi /MTd /D_DEBUG /DHOCHO_TOOLS /fsanitize=address
+if "%CONFIG:~0,4%"=="asan" set LINKCFG=/DEBUG /INCREMENTAL:NO
+if "%CONFIG:~0,4%"=="asan" for %%i in (clang_rt.asan_dynamic-x86_64.dll) do copy /y "%%~$PATH:i" bin >nul
 if "%CONFIG%"=="parse" set CFG=/O2 /MT /DNDEBUG
 if "%CONFIG%"=="parse" set LINKCFG=
 set COMMON=/nologo /c /MP /EHsc /utf-8 %CFG% /DUNICODE /D_UNICODE %INCLUDES% /Fo:%OBJ%\ /Fd:%OBJ%\
@@ -43,6 +52,7 @@ rem C4062 as an error: every switch on an enum must handle all members
 set OURS=/std:c++20 /W4 /WX /we4062
 
 if "%CONFIG%"=="test" goto :test
+if "%CONFIG%"=="asan-test" goto :test
 if "%CONFIG%"=="parse" goto :parse
 
 cl %COMMON% /std:c++20 /W0 ^
@@ -54,28 +64,28 @@ if errorlevel 1 exit /b 1
 cl %COMMON% %OURS% src\*.cpp
 if errorlevel 1 exit /b 1
 rem A running exe can't be overwritten, but it can be renamed: Hocho can build itself
-if exist bin\hocho.old.exe del /q bin\hocho.old.exe >nul 2>nul
-if exist bin\hocho.exe move /y bin\hocho.exe bin\hocho.old.exe >nul 2>nul
+if exist bin\%EXE%.old.exe del /q bin\%EXE%.old.exe >nul 2>nul
+if exist bin\%EXE%.exe move /y bin\%EXE%.exe bin\%EXE%.old.exe >nul 2>nul
 rc /nologo /fo %OBJ%\hocho.res src\hocho.rc
 if errorlevel 1 exit /b 1
-link /nologo %LINKCFG% /SUBSYSTEM:WINDOWS /OUT:bin\hocho.exe /PDB:bin\hocho.pdb ^
+link /nologo %LINKCFG% /SUBSYSTEM:WINDOWS /OUT:bin\%EXE%.exe /PDB:bin\%EXE%.pdb ^
     /ILK:%OBJ%\hocho.ilk %OBJ%\*.obj %OBJ%\hocho.res ^
     user32.lib shell32.lib ole32.lib uuid.lib dwmapi.lib d3d11.lib dxgi.lib d3dcompiler.lib
 if errorlevel 1 exit /b 1
-echo Built bin\hocho.exe
+echo Built bin\%EXE%.exe
 exit /b 0
 
 :test
 cl %COMMON% /W0 /D_CRT_SECURE_NO_WARNINGS %TOML%\tomlc17.c
 if errorlevel 1 exit /b 1
-set CORE=src\log.cpp src\files.cpp src\text_buffer.cpp src\lexer.cpp src\parser.cpp ^
+set CORE=src\log.cpp src\files.cpp src\text_buffer.cpp src\document.cpp src\lexer.cpp src\parser.cpp ^
     src\symbol_index.cpp src\resolver.cpp src\project.cpp src\search.cpp src\build_output.cpp
 cl %COMMON% %OURS% %CORE% src\tests\tests.cpp
 if errorlevel 1 exit /b 1
-link /nologo %LINKCFG% /SUBSYSTEM:CONSOLE /OUT:bin\hocho_tests.exe /PDB:bin\hocho_tests.pdb ^
+link /nologo %LINKCFG% /SUBSYSTEM:CONSOLE /OUT:bin\%EXE%_tests.exe /PDB:bin\%EXE%_tests.pdb ^
     /ILK:%OBJ%\hocho_tests.ilk %OBJ%\*.obj
 if errorlevel 1 exit /b 1
-bin\hocho_tests.exe
+bin\%EXE%_tests.exe
 exit /b %errorlevel%
 
 :parse

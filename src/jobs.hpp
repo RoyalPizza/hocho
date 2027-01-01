@@ -1,5 +1,6 @@
 #pragma once
 
+#include "document.hpp"
 #include "files.hpp"
 #include "parser.hpp"
 #include "search.hpp"
@@ -28,6 +29,8 @@ struct Job
     bool has_text = false; // PARSE: use text, which isn't saved yet, not the file
     std::string text;
     int version = 0;
+    size_t change_count = 0; // edits that are in it
+    int document_id = 0;
 
     std::string needle;
     SearchOptions options;
@@ -50,6 +53,10 @@ struct JobResult
     uint64_t write_time = 0;
     bool has_text = false;
     int version = 0;
+    size_t change_count = 0;
+    int document_id = 0;
+    std::vector<Fold> folds;
+    std::vector<LexState> line_states;
 
     std::vector<SearchFile> files; // SEARCH
 };

@@ -6,6 +6,8 @@
 #include "imgui.h"
 #include "imgui_internal.h"
 
+#include <emmintrin.h>
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -20,20 +22,12 @@ constexpr int REVEAL_MARGIN = 3;   // lines kept between the cursor and the edge
 constexpr int REVEAL_COLUMNS = 6;
 constexpr double BLINK_SECONDS = 0.5;
 constexpr double BLINK_STOP_SECONDS = 10.0; // then it stays on, and the app can sleep
-constexpr int MAX_LEX_LINE = 20000;         // longer lines are drawn in one colour
 constexpr int COMPLETION_ROWS = 10;
 constexpr int MIN_COMPLETION_PREFIX = 2;
 constexpr float COMPLETION_WIDTH = 46.0f; // in letters
 constexpr int MAX_BRACE_SEARCH = 200000;
 constexpr float CURSOR_WIDTH = 2.0f;
 constexpr float SQUIGGLE_SIZE = 2.0f;
-
-// Lines hidden by a fold.
-struct HiddenLines
-{
-    int first = 0;
-    int last = 0;
-};
 
 // Sizes and places for this frame.
 struct Layout
@@ -46,14 +40,13 @@ struct Layout
     float line_height = 0.0f;
     float font_size = 0.0f;
     ImFont* font = nullptr;
-    std::vector<HiddenLines> hidden;
+    const std::vector<HiddenLines>* hidden = nullptr;
     int row_count = 0;
 };
 
-static void follow_changes(CodeView& view, const Document& document);
-static void make_layout(Layout& layout, const Document& document, const CodeViewInput& input,
+static void make_layout(Layout& layout, Document& document, const CodeViewInput& input,
                         ImVec2 size);
-static void find_hidden(const Document& document, std::vector<HiddenLines>& hidden);
+static int hidden_before(const Layout& layout, int line);
 static int line_from_row(const Layout& layout, int row);
 static int row_from_line(const Layout& layout, int line);
 static void handle_mouse(CodeView& view, Document& document, const Layout& layout,
@@ -78,6 +71,7 @@ static void update_hint(CodeView& view, Document& document, const CodeViewInput&
 static void scroll(CodeView& view, Document& document, const Layout& layout);
 static void draw_lines(CodeView& view, Document& document, const Layout& layout,
                        const CodeViewInput& input, bool is_focused);
+static size_t first_fold_at(const Document& document, int line);
 static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view line, ImVec2 origin,
                       const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code);
 static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view line, int start,
@@ -97,6 +91,7 @@ static int offset_at(const CodeView& view, const Document& document, const Layou
 static int byte_length(std::string_view text, int byte);
 static int decode(std::string_view text, int byte, int len);
 static int char_columns(std::string_view text, int byte, int len, int column);
+static int plain_end(std::string_view text, int byte, int end);
 static int column_at(std::string_view line, int byte);
 static int byte_at(std::string_view line, int column, bool is_nearest);
 static int next_offset(const Document& document, int offset);
@@ -111,7 +106,7 @@ static bool include_at(const Document& document, int offset, std::string& includ
 CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeViewInput& input)
 {
     CodeViewResult result;
-    follow_changes(view, document);
+    code_view_follow(view, document);
 
     ImGui::PushFont(input.font, input.font_size);
     Layout layout;
@@ -148,6 +143,14 @@ CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeView
         view.hint.is_open = false;
     }
 
+    // A very long line is read many times below: keep it in one piece, so nothing copies it
+    int line = text_buffer_line_of(document.buffer, view.cursor);
+    int line_end = text_buffer_line_end(document.buffer, line);
+    if (line_end - text_buffer_line_start(document.buffer, line) > MAX_LEXED_LINE)
+    {
+        text_buffer_move_gap(document.buffer, line_end);
+    }
+
     // Folds and lines may have changed above
     make_layout(layout, document, input, size);
     scroll(view, document, layout);
@@ -169,6 +172,29 @@ CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeView
     }
     ImGui::PopFont();
     return result;
+}
+
+void code_view_follow(CodeView& view, const Document& document)
+{
+    for (; view.changes_seen < document.buffer.changes.size(); view.changes_seen++)
+    {
+        const TextChange& change = document.buffer.changes[view.changes_seen];
+        int* offsets[] = { &view.cursor, &view.anchor };
+        for (int* offset : offsets)
+        {
+            if (*offset >= change.position + change.removed)
+            {
+                *offset += change.inserted - change.removed;
+            }
+            else
+            {
+                *offset = std::min(*offset, change.position);
+            }
+        }
+    }
+    int size = text_buffer_size(document.buffer);
+    view.cursor = std::clamp(view.cursor, 0, size);
+    view.anchor = std::clamp(view.anchor, 0, size);
 }
 
 void code_view_go_to(CodeView& view, Document& document, int offset)
@@ -306,31 +332,7 @@ int code_view_column(const Document& document, int offset)
 // Layout
 // -------------------------------------------------------------------------
 
-// Move the cursor along with edits made in another view.
-static void follow_changes(CodeView& view, const Document& document)
-{
-    for (; view.changes_seen < document.buffer.changes.size(); view.changes_seen++)
-    {
-        const TextChange& change = document.buffer.changes[view.changes_seen];
-        int* offsets[] = { &view.cursor, &view.anchor };
-        for (int* offset : offsets)
-        {
-            if (*offset >= change.position + change.removed)
-            {
-                *offset += change.inserted - change.removed;
-            }
-            else
-            {
-                *offset = std::min(*offset, change.position);
-            }
-        }
-    }
-    int size = text_buffer_size(document.buffer);
-    view.cursor = std::clamp(view.cursor, 0, size);
-    view.anchor = std::clamp(view.anchor, 0, size);
-}
-
-static void make_layout(Layout& layout, const Document& document, const CodeViewInput& input,
+static void make_layout(Layout& layout, Document& document, const CodeViewInput& input,
                         ImVec2 size)
 {
     if (layout.font == nullptr)
@@ -350,62 +352,71 @@ static void make_layout(Layout& layout, const Document& document, const CodeView
     digits = std::max(digits, MIN_NUMBER_DIGITS);
     layout.gutter_right = layout.min.x + floorf(((float)digits + GUTTER_GAP) * layout.char_width);
     layout.text_x = floorf(layout.gutter_right + FOLD_WIDTH * layout.char_width);
-    find_hidden(document, layout.hidden);
+    layout.hidden = &document_hidden(document);
     layout.row_count = text_buffer_line_count(document.buffer);
-    for (const HiddenLines& hidden : layout.hidden)
+    if (!layout.hidden->empty())
     {
-        layout.row_count -= hidden.last - hidden.first + 1;
-    }
-}
-
-// The hidden lines, with folds inside folds joined. document.folds is sorted by first line.
-static void find_hidden(const Document& document, std::vector<HiddenLines>& hidden)
-{
-    hidden.clear();
-    int last_line = text_buffer_line_count(document.buffer) - 1;
-    for (const Fold& fold : document.folds)
-    {
-        int first = fold.first_line + 1;
-        int last = std::min(fold.last_line, last_line);
-        if (!fold.is_folded || last < first)
-        {
-            continue;
-        }
-        if (!hidden.empty() && first <= hidden.back().last + 1)
-        {
-            hidden.back().last = std::max(hidden.back().last, last);
-            continue;
-        }
-        hidden.push_back({ first, last });
+        const HiddenLines& last = layout.hidden->back();
+        layout.row_count -= last.count_before + last.last - last.first + 1;
     }
 }
 
 static int line_from_row(const Layout& layout, int row)
 {
-    int line = row;
-    for (const HiddenLines& hidden : layout.hidden)
+    // The last fold whose first hidden row is at or before this one
+    const std::vector<HiddenLines>& hidden = *layout.hidden;
+    int first = 0;
+    int last = (int)hidden.size();
+    while (first < last)
     {
-        if (line < hidden.first)
+        int middle = (first + last) / 2;
+        const HiddenLines& lines = hidden[(size_t)middle];
+        if (lines.first - lines.count_before <= row)
         {
-            break;
+            first = middle + 1;
         }
-        line += hidden.last - hidden.first + 1;
+        else
+        {
+            last = middle;
+        }
     }
-    return line;
+    if (first == 0)
+    {
+        return row;
+    }
+    const HiddenLines& lines = hidden[(size_t)first - 1];
+    return row + lines.count_before + lines.last - lines.first + 1;
 }
 
 static int row_from_line(const Layout& layout, int line)
 {
-    int row = line;
-    for (const HiddenLines& hidden : layout.hidden)
+    return line - hidden_before(layout, line);
+}
+
+// How many lines are hidden before or at a line.
+static int hidden_before(const Layout& layout, int line)
+{
+    const std::vector<HiddenLines>& hidden = *layout.hidden;
+    int first = 0;
+    int last = (int)hidden.size();
+    while (first < last)
     {
-        if (line < hidden.first)
+        int middle = (first + last) / 2;
+        if (hidden[(size_t)middle].first <= line)
         {
-            break;
+            first = middle + 1;
         }
-        row -= std::min(line, hidden.last) - hidden.first + 1;
+        else
+        {
+            last = middle;
+        }
     }
-    return row;
+    if (first == 0)
+    {
+        return 0;
+    }
+    const HiddenLines& lines = hidden[(size_t)first - 1];
+    return lines.count_before + std::min(line, lines.last) - lines.first + 1;
 }
 
 static ImVec2 screen_position(const CodeView& view, const Document& document, const Layout& layout,
@@ -519,14 +530,7 @@ static void handle_mouse(CodeView& view, Document& document, const Layout& layou
         if (io.MousePos.x >= layout.gutter_right && io.MousePos.x < layout.text_x)
         {
             int line = text_buffer_line_of(document.buffer, offset);
-            for (Fold& fold : document.folds)
-            {
-                if (fold.first_line == line)
-                {
-                    fold.is_folded = !fold.is_folded;
-                    break;
-                }
-            }
+            document_toggle_fold(document, line);
             return;
         }
         if (io.KeyCtrl)
@@ -1101,14 +1105,14 @@ static void update_completion(CodeView& view, Document& document, const CodeView
     {
         return;
     }
-    std::string text = text_buffer_range(document.buffer, 0, view.cursor);
-    CodeContext context = { input.index, &document.symbols, text, document.path };
+    CodeContext context = { input.index, &document.buffer, document.edited, view.cursor,
+                            document.path };
     resolver_complete(context, completion.items, completion.replace_start);
     int typed = view.cursor - completion.replace_start;
-    bool is_member = completion.replace_start > 0 && typed > 0 &&
-                     (text[(size_t)completion.replace_start - 1] == '.' ||
-                      text[(size_t)completion.replace_start - 1] == '>' ||
-                      text[(size_t)completion.replace_start - 1] == ':');
+    char before = completion.replace_start > 0
+                      ? text_buffer_at(document.buffer, completion.replace_start - 1)
+                      : ' ';
+    bool is_member = typed > 0 && (before == '.' || before == '>' || before == ':');
     bool is_long_enough = is_forced || was_open || is_member || typed >= MIN_COMPLETION_PREFIX;
     bool is_only_itself =
         completion.items.size() == 1 && (int)completion.items[0].text.size() == typed;
@@ -1131,8 +1135,8 @@ static void update_hint(CodeView& view, Document& document, const CodeViewInput&
     {
         return;
     }
-    std::string text = text_buffer_range(document.buffer, 0, view.cursor);
-    CodeContext context = { input.index, &document.symbols, text, document.path };
+    CodeContext context = { input.index, &document.buffer, document.edited, view.cursor,
+                            document.path };
     view.hint.is_open = resolver_call(context, view.hint.signatures, view.hint.argument);
 }
 
@@ -1328,7 +1332,7 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
         (int)(((double)view.scroll_y + layout.max.y - layout.min.y) / layout.line_height);
     last_row = std::min(last_row, layout.row_count - 1);
     float text_offset = floorf((layout.line_height - layout.font_size) / 2.0f);
-    size_t fold = 0;
+    size_t fold = first_fold_at(document, line_from_row(layout, first_row));
     std::string scratch;
     std::vector<Token> tokens;
     const Diagnostic* hovered = nullptr;
@@ -1389,7 +1393,7 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
 
         // The text
         tokens.clear();
-        bool is_plain = !document.is_code || text.size() > (size_t)MAX_LEX_LINE;
+        bool is_plain = !document.is_code || text.size() > (size_t)MAX_LEXED_LINE;
         if (!is_plain)
         {
             lexer_line(text, state, tokens);
@@ -1516,6 +1520,26 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
     }
 }
 
+// The first fold that starts at or after a line.
+static size_t first_fold_at(const Document& document, int line)
+{
+    size_t first = 0;
+    size_t last = document.folds.size();
+    while (first < last)
+    {
+        size_t middle = (first + last) / 2;
+        if (document.folds[middle].first_line < line)
+        {
+            first = middle + 1;
+        }
+        else
+        {
+            last = middle;
+        }
+    }
+    return first;
+}
+
 static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view line, ImVec2 origin,
                       const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code)
 {
@@ -1554,11 +1578,7 @@ static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view li
             byte = end; // the rest is out of sight, and so is everything after it
             return;
         }
-        int run = byte;
-        while (run < end && line[(size_t)run] >= ' ' && line[(size_t)run] != 127)
-        {
-            run++;
-        }
+        int run = plain_end(line, byte, end);
         if (run > byte)
         {
             // Skip what is left of the view
@@ -1698,15 +1718,44 @@ static int char_columns(std::string_view text, int byte, int len, int column)
     return is_wide ? 2 : 1;
 }
 
+// Where the run of plain letters from byte on ends: no tabs, and nothing outside ASCII. Each of
+// those is one byte and one column, so lines of megabytes can be measured quickly.
+static int plain_end(std::string_view text, int byte, int end)
+{
+    const __m128i space = _mm_set1_epi8(' ' - 1);
+    while (byte + (int)sizeof(__m128i) <= end)
+    {
+        // Compared as signed numbers, bytes from 0x80 on are less than a space too
+        __m128i letters = _mm_loadu_si128((const __m128i*)(text.data() + byte));
+        if (_mm_movemask_epi8(_mm_cmpgt_epi8(letters, space)) != 0xFFFF)
+        {
+            break;
+        }
+        byte += (int)sizeof(__m128i);
+    }
+    while (byte < end && text[(size_t)byte] >= ' ')
+    {
+        byte++;
+    }
+    return byte;
+}
+
 static int column_at(std::string_view line, int byte)
 {
     int column = 0;
     int i = 0;
-    while (i < byte && i < (int)line.size())
+    int end = std::min(byte, (int)line.size());
+    while (i < end)
     {
-        int len = byte_length(line, i);
-        column += char_columns(line, i, len, column);
-        i += len;
+        int plain = plain_end(line, i, end);
+        column += plain - i;
+        i = plain;
+        if (i < end)
+        {
+            int len = byte_length(line, i);
+            column += char_columns(line, i, len, column);
+            i += len;
+        }
     }
     return column;
 }
@@ -1717,8 +1766,16 @@ static int byte_at(std::string_view line, int column, bool is_nearest)
 {
     int at = 0;
     int i = 0;
-    while (i < (int)line.size())
+    int size = (int)line.size();
+    while (i < size)
     {
+        int plain = plain_end(line, i, std::min(size, i + std::max(column - at, 0)));
+        at += plain - i;
+        i = plain;
+        if (i >= size || at >= column)
+        {
+            return i;
+        }
         int len = byte_length(line, i);
         int width = char_columns(line, i, len, at);
         if (at + width > column)
@@ -1729,7 +1786,7 @@ static int byte_at(std::string_view line, int column, bool is_nearest)
         at += width;
         i += len;
     }
-    return (int)line.size();
+    return size;
 }
 
 static int next_offset(const Document& document, int offset)

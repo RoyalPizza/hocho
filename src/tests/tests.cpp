@@ -1,4 +1,5 @@
 #include "build_output.hpp"
+#include "document.hpp"
 #include "files.hpp"
 #include "lexer.hpp"
 #include "log.hpp"
@@ -11,6 +12,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <vector>
 
@@ -20,6 +22,8 @@ static int failure_count = 0;
 static void check(bool is_ok, const char* what, const std::string& detail = "");
 static void test_text_buffer();
 static void test_text_buffer_random();
+static void test_document_random();
+static void test_index_random();
 static void test_lexer();
 static void test_parser();
 static void test_resolver();
@@ -32,6 +36,8 @@ int main()
 {
     test_text_buffer();
     test_text_buffer_random();
+    test_document_random();
+    test_index_random();
     test_lexer();
     test_parser();
     test_resolver();
@@ -170,6 +176,135 @@ static void test_text_buffer_random()
 }
 
 // -------------------------------------------------------------------------
+
+static std::string random_code()
+{
+    constexpr const char* PARTS[] = { "{",        "}",        "\n",       "\n",   "int a;",
+                                      "/*",       "*/",       "//",       "\"",   "x",
+                                      " ",        "void f()", "struct B", ";",    "(",
+                                      ")",        "R\"(",     ")\"",      "\\\n", "#if A\n",
+                                      "#endif\n", "a.b",      "'" };
+    std::string text;
+    for (int i = rand() % 12; i > 0; i--)
+    {
+        text += PARTS[(size_t)rand() % std::size(PARTS)];
+    }
+    return text;
+}
+
+// Edit a document at random, now and then parsing it late, and check what is kept per line.
+static void test_document_random()
+{
+    srand(2);
+    std::string path = files_absolute("", "obj\\test\\document.cpp");
+    std::string start;
+    for (int i = 0; i < 40; i++)
+    {
+        start += "void f" + std::to_string(i) + "()\n{\n    int a;\n}\n";
+    }
+    files_write(path, start);
+    Document document;
+    std::string error;
+    check(document_load(document, path, error), "load", error);
+
+    bool are_states_right = true;
+    bool is_map_right = true;
+    for (int round = 0; round < 3000; round++)
+    {
+        int size = text_buffer_size(document.buffer);
+        int edit_count = 1 + rand() % 3;
+        std::string parsed = text_buffer_text(document.buffer);
+        size_t change_count = document.buffer.changes.size();
+        bool is_parse = rand() % 4 == 0;
+        for (int i = 0; i < edit_count; i++)
+        {
+            size = text_buffer_size(document.buffer);
+            int from = rand() % (size + 1);
+            int to = std::min(size, from + (rand() % 3 == 0 ? rand() % 40 : 0));
+            text_buffer_replace(document.buffer, from, to, random_code());
+        }
+        document_update(document);
+        if (is_parse)
+        {
+            FileSymbols symbols;
+            std::vector<LexState> states;
+            std::vector<Fold> folds;
+            parser_parse(parsed, symbols, &states);
+            document_find_folds(symbols, folds);
+            document_set_parsed(document, std::move(folds), std::move(states), 0, change_count);
+
+            // Text before and after all the edits is where the map says
+            const EditedRange& edited = document.edited;
+            std::string now = text_buffer_text(document.buffer);
+            is_map_right =
+                is_map_right &&
+                now.substr(0, (size_t)edited.start) == parsed.substr(0, (size_t)edited.start) &&
+                now.substr((size_t)edited.new_end) == parsed.substr((size_t)edited.old_end);
+        }
+
+        int line_count = text_buffer_line_count(document.buffer);
+        document_line_state(document, line_count - 1);
+        LexState state;
+        std::vector<Token> tokens;
+        std::string scratch;
+        for (int line = 0; line < line_count && are_states_right; line++)
+        {
+            are_states_right = document.line_states[(size_t)line].value == state.value;
+            tokens.clear();
+            state = lexer_line(text_buffer_line(document.buffer, line, scratch), state, tokens);
+        }
+    }
+    check(are_states_right, "line states after random edits");
+    check(is_map_right, "places after random edits");
+}
+
+// Replace files in the index at random: it must end up like one filled fresh.
+static void test_index_random()
+{
+    srand(3);
+    SymbolIndex index;
+    std::vector<std::string> texts(6);
+    bool is_right = true;
+    for (int round = 0; round < 500 && is_right; round++)
+    {
+        size_t file = (size_t)rand() % texts.size();
+        std::string& text = texts[file];
+        text.clear();
+        for (int i = rand() % 12; i > 0; i--)
+        {
+            text += "int name_" + std::to_string(rand() % 30) + ";\n";
+        }
+        FileSymbols symbols;
+        parser_parse(text, symbols);
+        symbol_index_set_file(index, "file" + std::to_string(file), 1, std::move(symbols));
+
+        int total = 0;
+        for (int name = 0; name < 30; name++)
+        {
+            std::string wanted = "name_" + std::to_string(name);
+            const std::vector<SymbolRef>* refs = symbol_index_find(index, wanted);
+            int count = 0;
+            for (const std::string& each : texts)
+            {
+                size_t at = each.find(wanted + ";");
+                while (at != std::string::npos)
+                {
+                    count++;
+                    at = each.find(wanted + ";", at + 1);
+                }
+            }
+            is_right = is_right && (refs == nullptr ? 0 : (int)refs->size()) == count;
+            for (size_t i = 0; refs != nullptr && i < refs->size(); i++)
+            {
+                const Symbol& symbol = symbol_index_symbol(index, (*refs)[i]);
+                is_right = is_right && symbol_index_text(index, (*refs)[i], symbol.name) == wanted;
+            }
+            total += count;
+        }
+        is_right = is_right && index.symbol_count == total;
+    }
+    check(is_right, "index after random changes");
+}
 
 // The tokens of a text as "kind:text|", with kinds as one letter.
 static std::string token_list(const std::string& text)
@@ -329,10 +464,10 @@ static std::string complete(const std::string& code)
     symbol_index_set_file(index, "C:\\game.hpp", 1, std::move(header));
     FileSymbols file;
     parser_parse(text, file);
-    FileSymbols copy = file;
-    symbol_index_set_file(index, "C:\\main.cpp", 1, std::move(copy));
-    CodeContext context = { &index, &file, std::string_view(text).substr(0, cursor),
-                            "C:\\main.cpp" };
+    symbol_index_set_file(index, "C:\\main.cpp", 1, std::move(file));
+    TextBuffer buffer;
+    text_buffer_load(buffer, text);
+    CodeContext context = { &index, &buffer, {}, (int)cursor, "C:\\main.cpp" };
     std::vector<Suggestion> suggestions;
     int start = 0;
     resolver_complete(context, suggestions, start);
@@ -360,10 +495,10 @@ static void check_definition(const std::string& code, const std::string& path, i
     symbol_index_set_file(index, "C:\\game.hpp", 1, std::move(header));
     FileSymbols file;
     parser_parse(text, file);
-    FileSymbols copy = file;
-    symbol_index_set_file(index, "C:\\main.cpp", 1, std::move(copy));
-    CodeContext context = { &index, &file, std::string_view(text).substr(0, cursor),
-                            "C:\\main.cpp" };
+    symbol_index_set_file(index, "C:\\main.cpp", 1, std::move(file));
+    TextBuffer buffer;
+    text_buffer_load(buffer, text);
+    CodeContext context = { &index, &buffer, {}, (int)cursor, "C:\\main.cpp" };
     std::vector<Place> places;
     int own_line = (int)std::count(text.begin(), text.begin() + (long long)cursor, '\n');
     resolver_definitions(context, own_line, places);
@@ -424,9 +559,10 @@ static void test_resolver()
     FileSymbols file;
     parser_parse("int draw(int x, float y);\nvoid f() { draw(1, max(2, 3), }", file);
     std::string text = "int draw(int x, float y);\nvoid f() { draw(1, max(2, 3), ";
-    FileSymbols copy = file;
-    symbol_index_set_file(index, main, 1, std::move(copy));
-    CodeContext context = { &index, &file, text, main };
+    symbol_index_set_file(index, main, 1, std::move(file));
+    TextBuffer buffer;
+    text_buffer_load(buffer, text);
+    CodeContext context = { &index, &buffer, {}, (int)text.size(), "C:\\main.cpp" };
     std::vector<std::string> signatures;
     int argument = 0;
     check(resolver_call(context, signatures, argument) && argument == 2 &&

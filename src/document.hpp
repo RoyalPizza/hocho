@@ -8,6 +8,8 @@
 #include <string>
 #include <vector>
 
+constexpr int MAX_LEXED_LINE = 20000; // bytes; longer lines are drawn in one colour
+
 // An open file: its text, and everything kept per line of it. Edits only change the buffer;
 // document_update then moves the rest along.
 
@@ -19,6 +21,14 @@ struct Fold
     bool is_folded = false;
 };
 
+// Lines hidden by folds, and how many were before them.
+struct HiddenLines
+{
+    int first = 0;
+    int last = 0;
+    int count_before = 0;
+};
+
 // An error or warning from the last build.
 struct Diagnostic
 {
@@ -26,6 +36,16 @@ struct Diagnostic
     int column = -1; // in bytes, or -1 for the whole line
     bool is_error = true;
     std::string message;
+};
+
+// Everything between the first and the last edit since the file was parsed. Places before it
+// are still right, and those after it have all moved by the same amount.
+struct EditedRange
+{
+    bool is_any = false;
+    int start = 0;
+    int old_end = 0; // in the text that was parsed
+    int new_end = 0; // in the text as it is
 };
 
 struct Document
@@ -41,10 +61,15 @@ struct Document
     std::vector<LexState> line_states; // how each line starts
     int valid_states = 1;              // how many of them are right
 
-    FileSymbols symbols;     // from the last parse, its places moved along with edits since
-    int parsed_version = -1; // of the buffer, when symbols was made
+    // Its symbols are in the index, as the last parse found them
+    EditedRange edited;      // since that parse
+    int parsed_version = -1; // of the buffer
     bool is_parsing = false; // the text was sent off to be parsed
-    std::vector<Fold> folds; // by first line
+    int seen_version = 0;    // and when it was first seen: a large file waits for a pause
+    double last_edit_time = 0.0;
+    std::vector<Fold> folds;         // by first line
+    std::vector<HiddenLines> hidden; // made from folds by document_hidden
+    bool is_hidden_old = true;
     std::vector<Diagnostic> diagnostics;
 
     uint64_t write_time = 0;         // of the file when last read or written
@@ -64,16 +89,30 @@ bool document_reload(Document& document);
 // Write the file. Returns false if that fails.
 bool document_save(Document& document);
 
-// Move line states, folds, errors and symbols along with the edits since the last call.
+// Move line states, folds and errors along with the edits since the last call.
 void document_update(Document& document);
 
-// The state a line starts in, working it out if needed.
+// The state a line starts in, working it out if needed. Far into a file that is still being
+// read, where that would take long, it gives a guess.
 LexState document_line_state(Document& document, int line);
 
-// Take over what the parser found in the buffer as it was at version. Ignored if it has
-// changed since; another parse is then on its way.
-void document_set_symbols(Document& document, const FileSymbols& symbols, int version);
+// The folds a file can have. Runs on the worker threads.
+void document_find_folds(const FileSymbols& symbols, std::vector<Fold>& folds);
+
+// Take over what the parser found in the text as it was after change_count edits of the buffer.
+void document_set_parsed(Document& document, std::vector<Fold>&& folds,
+                         std::vector<LexState>&& line_states, int version, size_t change_count);
+
+// The hidden lines, with folds inside folds joined.
+const std::vector<HiddenLines>& document_hidden(Document& document);
+
+// Turn a place in the text into the same place when it was parsed, and back.
+int document_to_parsed(const EditedRange& edited, int offset);
+int document_from_parsed(const EditedRange& edited, int offset);
 
 // Fold or unfold everything, or unfold whatever hides a line.
 void document_fold_all(Document& document, bool is_folded);
 void document_reveal_line(Document& document, int line);
+
+// Fold or unfold what starts on a line.
+void document_toggle_fold(Document& document, int line);
