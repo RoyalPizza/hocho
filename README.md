@@ -21,7 +21,8 @@ A hocho (包丁) is a Japanese kitchen knife: one sharp tool for one job.
   last build's errors and warnings are underlined in the code.
 - Go to a file by typing part of its name. Find in a file or the whole project, replace in a file.
 - Every kind of name has its own colour: types, functions, members, variables, enums, macros.
-- A map of the code as the scrollbar, with search results and errors marked on it.
+- Optional map of the code instead of the scrollbar, with search results and errors marked on it
+  (*View > Code map*).
 - Tabs, side by side splits, and five colour themes.
 - Keeps each file's line endings, and notices files changed by other programs.
 

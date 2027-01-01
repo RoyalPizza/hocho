@@ -28,8 +28,8 @@ constexpr int MAX_PICKER_ITEMS = 200;
 constexpr int MAX_PATH_LETTERS = 44;
 constexpr int MAX_MATCHES = 100000;
 constexpr ImU32 CLOSE_HOVER = IM_COL32(0xC4, 0x2B, 0x1C, 255); // Windows' own red
-constexpr float TREE_ROW_SPACE = 3.0f; // above and below a file name together
-constexpr float TREE_INDENT = 14.0f;
+constexpr float TREE_ROW_HEIGHT = 20.0f;
+constexpr float TREE_INDENT = 12.0f;
 
 static Request& push_request(AppState& state, RequestKind kind);
 static void handle_shortcuts(AppState& state);
@@ -659,7 +659,7 @@ static void draw_tree(AppState& state)
 {
     const ThemeColors& colors = theme_colors();
     ImDrawList* draw = ImGui::GetWindowDrawList();
-    float row_height = floorf(ImGui::GetTextLineHeight() + scaled(TREE_ROW_SPACE));
+    float row_height = floorf(scaled(TREE_ROW_HEIGHT));
     float indent = scaled(TREE_INDENT);
     float padding = scaled(8.0f);
     const Document* active = app_active_document(state);
@@ -669,11 +669,10 @@ static void draw_tree(AppState& state)
     float width = ImGui::GetContentRegionAvail().x;
     float title_height = tab_strip_height();
     ImGui::Dummy(ImVec2(width, title_height));
+    draw->AddRectFilled(title, ImVec2(title.x + width, title.y + title_height), colors.tree_title);
     draw->AddText(ImVec2(title.x + scaled(12.0f),
                          floorf(title.y + (title_height - ImGui::GetTextLineHeight()) / 2.0f)),
                   colors.text, state.project.name.c_str());
-    draw->AddRectFilled(ImVec2(title.x, title.y + title_height - scaled(2.0f)),
-                        ImVec2(title.x + width, title.y + title_height), colors.tab_inactive);
     ImGui::Dummy(ImVec2(0.0f, scaled(4.0f)));
 
     ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarSize, scaled(8.0f));
@@ -703,21 +702,14 @@ static void draw_tree(AppState& state)
             bool is_clicked = ImGui::InvisibleButton("##row", ImVec2(width, row_height));
             bool is_hovered = ImGui::IsItemHovered();
             bool is_active = active != nullptr && active->path == node.path;
-            ImVec2 box(min.x + scaled(4.0f), min.y + scaled(1.0f));
-            ImVec2 box_end(max.x - scaled(4.0f), max.y - scaled(1.0f));
             if (is_active || is_hovered)
             {
-                draw->AddRectFilled(box, box_end, colors.row_hover, scaled(4.0f));
-            }
-            if (is_active)
-            {
-                draw->AddRectFilled(box, ImVec2(box.x + scaled(3.0f), box_end.y), colors.accent,
-                                    scaled(1.5f));
+                draw->AddRectFilled(min, max, is_active ? colors.tree_selected : colors.row_hover);
             }
 
             float x = min.x + padding + (float)row.depth * indent;
             float middle = (min.y + max.y) / 2.0f;
-            draw->PushClipRect(min, box_end, true);
+            draw->PushClipRect(min, max, true);
             if (is_folder)
             {
                 draw_tree_arrow(draw, ImVec2(x + indent / 2.0f, middle), node.is_open);

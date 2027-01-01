@@ -7,6 +7,9 @@
 
 // The pieces of the interface that Dear ImGui doesn't have, or not as this editor wants them.
 
+// The font for the letters in file icons.
+void widgets_set_bold_font(ImFont* font);
+
 // A size at 100%, for the scale of the monitor.
 float scaled(float size);
 
@@ -53,7 +56,7 @@ void draw_arrow(ImDrawList* draw, ImVec2 center, bool is_open);
 void draw_folder(ImDrawList* draw, ImVec2 left);
 void draw_tree_arrow(ImDrawList* draw, ImVec2 center, bool is_open);
 
-// A square in the colour of the kind of file, from "C++", "H" and the like; white when empty.
+// The icon for a kind of file, from "C++", "H" and the like; a page of text when empty.
 // left is the middle of its left edge.
 void draw_badge(ImDrawList* draw, ImVec2 left, const std::string& badge);
 float badge_width();

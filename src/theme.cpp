@@ -64,6 +64,7 @@ struct Palette
     uint32_t header_file = 0;
     uint32_t folder = 0;
     uint32_t success = 0;
+    uint32_t tree_selected = 0;
     uint32_t button = 0;
 };
 
@@ -125,6 +126,7 @@ constexpr Palette PALETTES[THEME_COUNT] = {
       .header_file = 0x5078AA,
       .folder = 0xFFDB4F,
       .success = 0x8CC265,
+      .tree_selected = 0x1957AE,
       .button = 0x45423A },
     { .name = "Matsuri",
       .key = "matsuri",
@@ -333,6 +335,9 @@ void theme_apply(Theme theme, float dpi_scale)
     colors.menu_highlight = solid(or_else(palette.menu_highlight, palette.frame_hover));
     colors.source_file = solid(or_else(palette.source_file, palette.keyword));
     colors.header_file = solid(or_else(palette.header_file, palette.macro));
+    colors.folder_edge = mix_u32(palette.panel, or_else(palette.folder, palette.warning), 0.65f);
+    colors.tree_selected = solid(or_else(palette.tree_selected, palette.accent_soft));
+    colors.tree_title = mix_u32(palette.panel, palette.text, 0.09f);
     colors.folder = solid(or_else(palette.folder, palette.warning));
 
     colors.keyword = solid(palette.keyword);

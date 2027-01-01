@@ -31,7 +31,8 @@ build script. It understands the code with a parser of its own, built for editin
 
 Picked by default and built that way; the owner hasn't judged them yet:
 
-- A map of the code instead of a scrollbar. It costs about 0.2 ms per key press and can be turned off.
+- A map of the code can replace the scrollbar. Off by default; it costs about 0.2 ms per key press.
+- The file list looks like 10x's: full names, a c or h in a blue square, the open file in blue.
 - The project file is TOML, parsed with tomlc17 as in Surume.
 - A file is held in memory as a gap buffer with a table of line starts.
 - How the parser works, under Understanding C and C++.

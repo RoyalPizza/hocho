@@ -8,6 +8,7 @@
 #include "log.hpp"
 #include "theme.hpp"
 #include "version.hpp"
+#include "widgets.hpp"
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -72,6 +73,7 @@ struct Window
     int pressed_button = -1;
     void* font_data = nullptr; // Segoe UI and Yu Gothic, mapped
     void* japanese_data = nullptr;
+    void* bold_data = nullptr;
 };
 
 struct Options
@@ -540,7 +542,7 @@ static void window_destroy()
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
     destroy_device();
-    void* fonts[] = { window.font_data, window.japanese_data };
+    void* fonts[] = { window.font_data, window.japanese_data, window.bold_data };
     for (void* font : fonts)
     {
         if (font != nullptr)
@@ -687,6 +689,13 @@ static void load_fonts(AppState& state)
                                     &merged);
     }
     ImGui::GetIO().FontDefault = interface_font;
+    size_t bold_size = 0;
+    window.bold_data = map_font(L"segoeuib.ttf", bold_size);
+    if (window.bold_data != nullptr)
+    {
+        widgets_set_bold_font(atlas->AddFontFromMemoryTTF(window.bold_data, (int)bold_size,
+                                                          INTERFACE_FONT_SIZE, &config));
+    }
     ImGui::GetStyle().FontSizeBase = INTERFACE_FONT_SIZE;
 
     const std::string& path = state.settings.font;

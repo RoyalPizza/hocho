@@ -572,10 +572,6 @@ static void build_tree(AppState& state)
         leaf.path = entry.path;
         leaf.name = path.substr(start);
         leaf.badge = file_badge(files_extension(leaf.name));
-        if (!leaf.badge.empty())
-        {
-            leaf.name.resize(leaf.name.find_last_of('.'));
-        }
         state.tree.push_back(leaf);
         add_child(state, parent, (int)state.tree.size() - 1);
     }

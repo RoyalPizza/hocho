@@ -19,7 +19,7 @@ struct Settings
     Theme theme = Theme::SUNSET;
     std::string font;          // a .ttf file; empty: JetBrains Mono, which is built in
     float font_size = 12.0f;   // in points, as in other editors
-    bool is_map_shown = true;  // the code as a scrollbar
+    bool is_map_shown = false; // the code as a scrollbar
     float tree_width = 240.0f; // at 100%
     float panel_height = 220.0f;
     bool is_tree_shown = true;

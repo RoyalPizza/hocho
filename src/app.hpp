@@ -130,7 +130,7 @@ struct BuildState
 // A folder or file in the list of project files.
 struct TreeNode
 {
-    std::string name;   // as shown: C and C++ files without their extension
+    std::string name;
     std::string path;   // empty for a folder
     std::string badge;  // "C++", "H" and the like, or empty
     std::string folder; // of a folder: its path in the project, to know it by

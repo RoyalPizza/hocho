@@ -41,7 +41,7 @@ What and why is in [design.md](design.md). Each milestone ends with something us
 
 ## M5: Hardening
 
-- [x] File list without extensions: a light square for sources, a dark one for headers, as in 10x
+- [x] File list as in 10x: a c or h in a blue square, and full names
 - [x] Benchmarks on a million-line file and projects of 1,000 and 10,000 files
 - [x] Random input with AddressSanitizer, leak checks, odd and broken files
 - [x] Autocomplete for Windows' own API

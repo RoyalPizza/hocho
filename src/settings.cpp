@@ -42,7 +42,7 @@ void settings_load(Settings& settings, const std::string& directory)
     toml_datum_t tree = toml_get(table, "show_files");
     settings.is_tree_shown = tree.type != TOML_BOOLEAN || tree.u.boolean;
     toml_datum_t map = toml_get(table, "show_map");
-    settings.is_map_shown = map.type != TOML_BOOLEAN || map.u.boolean;
+    settings.is_map_shown = map.type == TOML_BOOLEAN && map.u.boolean;
     toml_datum_t projects = toml_get(table, "project");
     for (int i = 0; projects.type == TOML_ARRAY && i < projects.u.arr.size; i++)
     {
