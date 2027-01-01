@@ -22,5 +22,17 @@ Follow `D:\royal-git\dev-standards`. Read them there; don't copy them here, and 
 
 - Performance comes first. Weigh every feature against startup time, typing latency and memory.
 - C and C++ only.
+- The C/C++ lexer, parser and symbol index are our own. Never use or suggest LLVM, clangd, libclang, tree-sitter or any other parser.
+- Parsing is new to the owner. Explain parser decisions in plain words, with small code examples.
 - No Visual Studio support: no `.sln` or `.vcxproj` reading, no project generation.
 - Building means running a command the user set, such as a batch file or shell script. The editor knows nothing about compilers or build systems beyond that.
+
+## Design
+
+- `docs/design.md`: what it does and how. Read it before writing code. Ask the owner about open choices one question at a time.
+- `docs/TASKS.md`: task list by milestone.
+
+Exceptions to the standards:
+
+- Windows only for now: `build.bat`, no `build.sh`, no platform layer.
+- Matsuri colours, but Segoe UI for the interface and JetBrains Mono for code.

@@ -15,4 +15,9 @@ A hocho (包丁) is a Japanese kitchen knife: one sharp tool for one job.
 
 ## Status
 
-Just started. There is no code yet.
+Designed, but there is no code yet. Next is a first version that edits files and runs builds; see
+[Tasks](docs/TASKS.md).
+
+## Docs
+
+- [Design](docs/design.md): what it does and how.
