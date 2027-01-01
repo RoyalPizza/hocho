@@ -1,0 +1,42 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+key ctrl+end
+type void test(Player& p) {
+key enter
+settle
+type p.
+expect completion name
+type he
+expect completion health
+key enter
+expect text     p.health
+type ;
+key enter
+# not for a name that is being made up
+type int pla
+expect completion 
+type =1;
+key enter
+type player_h
+expect completion player_hurt
+key tab
+type (
+expect hint void player_hurt(Player& player, int amount)
+type p, 
+shot {shots}/hint.bmp
+key escape
+expect hint 
+type 1);
+expect text     player_hurt(p, 1);
+key enter
+type Team::
+expect completion RED
+shot {shots}/complete.bmp
+key down
+key enter
+expect text     Team::BLUE
+key enter
+type // playe
+expect completion 

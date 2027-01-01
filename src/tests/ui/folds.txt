@@ -1,0 +1,31 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+key ctrl+end
+key ctrl+m
+key ctrl+o
+expect folded 2
+shot {shots}/folds.bmp
+# down from a folded line goes past what is hidden
+key ctrl+home
+key down
+key down
+expect line 3
+key down
+expect line 12
+key ctrl+m
+key a
+expect folded 0
+expect modified no
+key down
+expect line 13
+key down
+expect line 14
+# typing in front moves folds along
+key ctrl+m
+key o
+key ctrl+home
+key enter
+settle
+expect folded 2

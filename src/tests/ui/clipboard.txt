@@ -1,0 +1,17 @@
+open {project}/src/main.cpp
+settle
+key shift+down
+key ctrl+x
+expect line 1
+expect text 
+key ctrl+v
+expect line 2
+key ctrl+home
+expect text #include "player.hpp"
+key ctrl+a
+paste one line
+expect text one line
+expect line 1
+key ctrl+c
+key ctrl+v
+expect line 2

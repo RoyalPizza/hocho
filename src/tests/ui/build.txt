@@ -1,0 +1,30 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+key f12
+settle
+expect exit 2
+expect errors 1
+expect warnings 1
+expect underlined 9 5
+move 400 216
+wait 40
+shot {shots}/build.bmp
+# lines above push the underlines down; editing the line takes its underline away
+key ctrl+home
+key enter
+expect underlined 10 6
+key down
+key down
+key down
+key down
+key end
+type x
+expect text     int unused = 0;x
+expect underlined 10
+# a build saves first
+key f12
+settle
+expect modified no
+expect disk unused = 0;x

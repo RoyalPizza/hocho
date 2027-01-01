@@ -1,0 +1,24 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+key ctrl+f
+type PLAYER
+expect selection player
+expect line 1
+key enter
+expect line 3
+shot {shots}/find.bmp
+key escape
+type x
+expect text void x_hurt(Player& player, int amount)
+key ctrl+z
+# the whole project, with an unsaved file as it is now
+key ctrl+home
+type // health
+key enter
+key ctrl+shift+f
+type health
+settle
+expect hits 4
+shot {shots}/search.bmp

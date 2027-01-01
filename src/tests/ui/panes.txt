@@ -1,0 +1,23 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+open {project}/src/player.hpp
+settle
+expect tabs 2
+# the same file on both sides: an edit shows up in both, and the other cursor moves along
+click 130 14
+wait 5
+shot {shots}/view_menu.bmp
+click 136 103
+settle
+expect panes 2
+expect tabs 1
+key ctrl+end
+type int both;
+settle
+expect modified yes
+shot {shots}/split.bmp
+key ctrl+s
+settle
+expect disk int both;

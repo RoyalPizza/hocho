@@ -383,6 +383,8 @@ static void test_resolver()
 {
     check_complete("void f(Player& p) { p.| }", "id hurt next health position");
     check_complete("void f(Player& p) { p.he| }", "health");
+    check_complete("void f(Player& p) {\n    p.he|", "health");
+    check_complete("void f(Player& p)\n{\n    p.he|\n\nvoid g()\n{\n}\n", "health");
     check_complete("void f(Player& p) { p.position.| }", "x y");
     check_complete("void f(Player* p) { p->next->next->pos| }", "position");
     check_complete("void f(Game& g) { g.players[0].h| }", "hurt health");

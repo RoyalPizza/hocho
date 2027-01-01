@@ -1236,6 +1236,12 @@ static void set_body(Parser& parser, int symbol, int open, int end)
     target.body_end = last.start + last.len;
     target.last_line = last.line;
     target.first_line = std::min(target.line, parser.tokens[open].line);
+    if (!is(parser, end - 1, "}"))
+    {
+        // Not closed yet: what is being typed below still belongs to it
+        target.body_end = end < token_count(parser) ? parser.tokens[end].start
+                                                    : (int)parser.text.size();
+    }
 }
 
 // -------------------------------------------------------------------------

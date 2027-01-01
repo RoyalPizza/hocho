@@ -1,0 +1,68 @@
+open {project}/src/main.cpp
+settle
+expect file main.cpp
+# typing, and a new line that keeps the indent
+key ctrl+end
+type void test() {
+key enter
+expect column 5
+type int a = 1;
+key enter
+type }
+expect text }
+expect column 2
+expect modified yes
+# undo everything, and it's as it was
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+z
+key ctrl+z
+expect modified no
+# indent and outdent a line
+key ctrl+home
+key down
+key down
+key tab
+expect text     void player_hurt(Player& player, int amount)
+key shift+tab
+expect text void player_hurt(Player& player, int amount)
+# home goes to the first letter, then the edge
+key down
+key down
+key end
+key home
+expect column 5
+key home
+expect column 1
+# delete a word, a letter, and a step of indent
+key end
+key ctrl+backspace
+expect text     int unused = 0
+key backspace
+expect text     int unused = 
+key home
+key backspace
+expect text int unused = 
+# shift selects
+key shift+end
+expect selection int unused = 
+type x
+expect text x
+key ctrl+s
+settle
+expect modified no
+key ctrl+z
+expect modified yes
+# letters outside ASCII
+key ctrl+end
+type 名前é
+expect column 6
+key left
+key backspace
+expect text 名é

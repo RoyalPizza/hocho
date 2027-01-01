@@ -1,0 +1,28 @@
+open {project}/src/main.cpp
+settle
+type x
+# the cross of the tab: asks, and cancel keeps everything
+click 75 40
+wait 6
+shot {shots}/close.bmp
+key escape
+wait 6
+expect modified yes
+expect tabs 1
+click 75 40
+wait 6
+click 626 422
+wait 6
+expect file no file
+open {project}/src/main.cpp
+settle
+expect text #include "player.hpp"
+type y
+click 75 40
+wait 6
+click 555 422
+wait 6
+expect file no file
+open {project}/src/main.cpp
+settle
+expect text y#include "player.hpp"

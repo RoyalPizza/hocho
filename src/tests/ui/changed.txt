@@ -1,0 +1,11 @@
+open {project}/src/main.cpp
+settle
+external {project}/src/main.cpp int replaced;
+settle
+expect text int replaced;
+expect modified no
+type x
+external {project}/src/main.cpp int again;
+settle
+expect text xint replaced;
+shot {shots}/changed.bmp

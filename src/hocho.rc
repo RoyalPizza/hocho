@@ -1,0 +1,24 @@
+#include "version.hpp"
+
+// 2: the code font (FONT_ID in main.cpp)
+2 10 "..\\assets\\JetBrainsMono-Regular.ttf"
+
+1 VERSIONINFO
+FILEVERSION APP_VERSION_NUMBERS
+PRODUCTVERSION APP_VERSION_NUMBERS
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "Hocho code editor"
+            VALUE "FileVersion", APP_VERSION
+            VALUE "ProductName", "Hocho"
+            VALUE "ProductVersion", APP_VERSION
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

@@ -1,0 +1,16 @@
+open {project}/game.hocho
+settle
+# pick Slow in the Build menu, run it, and stop it there
+click 90 14
+wait 5
+shot {shots}/menu.bmp
+click 100 150
+wait 5
+key f12
+wait 30
+click 90 14
+wait 5
+click 92 73
+settle
+expect exit 1
+expect errors 0

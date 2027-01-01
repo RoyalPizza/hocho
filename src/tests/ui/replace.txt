@@ -1,0 +1,17 @@
+open {project}/src/main.cpp
+settle
+key ctrl+f
+type players
+key tab
+wait 5
+type team_members
+wait 5
+shot {shots}/replace.bmp
+click 401 107
+settle
+expect status Replaced 4
+key escape
+wait 5
+expect text     for (int i = 0; i < MAX_team_members; i++)
+key ctrl+z
+expect modified no
