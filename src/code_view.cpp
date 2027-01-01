@@ -1215,8 +1215,8 @@ static void draw_completion(CodeView& view, Document& document, const Layout& la
         if (item == completion.selected || is_row_hovered)
         {
             draw->AddRectFilled(row, row_end,
-                                item == completion.selected ? colors.selection
-                                                            : colors.current_line);
+                                item == completion.selected ? colors.list_selected
+                                                            : colors.row_hover);
         }
         ImU32 color = colors.text;
         switch (suggestion.kind)
