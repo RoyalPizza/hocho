@@ -9,36 +9,49 @@ constexpr uint32_t HASH_START = 2166136261u; // FNV-1a
 constexpr uint32_t HASH_FACTOR = 16777619u;
 
 // Both sorted, for binary search
-constexpr std::array KEYWORDS = { std::string_view("alignas"), std::string_view("alignof"),
-    std::string_view("asm"), std::string_view("break"), std::string_view("case"),
-    std::string_view("catch"), std::string_view("class"), std::string_view("co_await"),
-    std::string_view("co_return"), std::string_view("co_yield"), std::string_view("concept"),
-    std::string_view("const"), std::string_view("const_cast"), std::string_view("consteval"),
-    std::string_view("constexpr"), std::string_view("constinit"), std::string_view("continue"),
-    std::string_view("decltype"), std::string_view("default"), std::string_view("delete"),
-    std::string_view("do"), std::string_view("dynamic_cast"), std::string_view("else"),
-    std::string_view("enum"), std::string_view("explicit"), std::string_view("export"),
-    std::string_view("extern"), std::string_view("false"), std::string_view("for"),
-    std::string_view("friend"), std::string_view("goto"), std::string_view("if"),
-    std::string_view("inline"), std::string_view("mutable"), std::string_view("namespace"),
-    std::string_view("new"), std::string_view("noexcept"), std::string_view("nullptr"),
-    std::string_view("operator"), std::string_view("private"), std::string_view("protected"),
-    std::string_view("public"), std::string_view("register"),
-    std::string_view("reinterpret_cast"), std::string_view("requires"),
-    std::string_view("restrict"), std::string_view("return"), std::string_view("sizeof"),
-    std::string_view("static"), std::string_view("static_assert"),
-    std::string_view("static_cast"), std::string_view("struct"), std::string_view("switch"),
-    std::string_view("template"), std::string_view("this"), std::string_view("thread_local"),
-    std::string_view("throw"), std::string_view("true"), std::string_view("try"),
-    std::string_view("typedef"), std::string_view("typeid"), std::string_view("typename"),
-    std::string_view("union"), std::string_view("using"), std::string_view("virtual"),
-    std::string_view("volatile"), std::string_view("while") };
-constexpr std::array TYPE_KEYWORDS = { std::string_view("auto"), std::string_view("bool"),
-    std::string_view("char"), std::string_view("char16_t"), std::string_view("char32_t"),
-    std::string_view("char8_t"), std::string_view("double"), std::string_view("float"),
-    std::string_view("int"), std::string_view("long"), std::string_view("short"),
-    std::string_view("signed"), std::string_view("unsigned"), std::string_view("void"),
-    std::string_view("wchar_t") };
+constexpr std::array KEYWORDS = {
+    std::string_view("alignas"),     std::string_view("alignof"),
+    std::string_view("asm"),         std::string_view("break"),
+    std::string_view("case"),        std::string_view("catch"),
+    std::string_view("class"),       std::string_view("co_await"),
+    std::string_view("co_return"),   std::string_view("co_yield"),
+    std::string_view("concept"),     std::string_view("const"),
+    std::string_view("const_cast"),  std::string_view("consteval"),
+    std::string_view("constexpr"),   std::string_view("constinit"),
+    std::string_view("continue"),    std::string_view("decltype"),
+    std::string_view("default"),     std::string_view("delete"),
+    std::string_view("do"),          std::string_view("dynamic_cast"),
+    std::string_view("else"),        std::string_view("enum"),
+    std::string_view("explicit"),    std::string_view("export"),
+    std::string_view("extern"),      std::string_view("false"),
+    std::string_view("for"),         std::string_view("friend"),
+    std::string_view("goto"),        std::string_view("if"),
+    std::string_view("inline"),      std::string_view("mutable"),
+    std::string_view("namespace"),   std::string_view("new"),
+    std::string_view("noexcept"),    std::string_view("nullptr"),
+    std::string_view("operator"),    std::string_view("private"),
+    std::string_view("protected"),   std::string_view("public"),
+    std::string_view("register"),    std::string_view("reinterpret_cast"),
+    std::string_view("requires"),    std::string_view("restrict"),
+    std::string_view("return"),      std::string_view("sizeof"),
+    std::string_view("static"),      std::string_view("static_assert"),
+    std::string_view("static_cast"), std::string_view("struct"),
+    std::string_view("switch"),      std::string_view("template"),
+    std::string_view("this"),        std::string_view("thread_local"),
+    std::string_view("throw"),       std::string_view("true"),
+    std::string_view("try"),         std::string_view("typedef"),
+    std::string_view("typeid"),      std::string_view("typename"),
+    std::string_view("union"),       std::string_view("using"),
+    std::string_view("virtual"),     std::string_view("volatile"),
+    std::string_view("while")
+};
+constexpr std::array TYPE_KEYWORDS = {
+    std::string_view("auto"),     std::string_view("bool"),     std::string_view("char"),
+    std::string_view("char16_t"), std::string_view("char32_t"), std::string_view("char8_t"),
+    std::string_view("double"),   std::string_view("float"),    std::string_view("int"),
+    std::string_view("long"),     std::string_view("short"),    std::string_view("signed"),
+    std::string_view("unsigned"), std::string_view("void"),     std::string_view("wchar_t")
+};
 
 static LexState make_state(LexStateKind kind, uint32_t hash = 0);
 static uint32_t hash_delimiter(std::string_view delimiter);
@@ -217,8 +230,8 @@ LexState lexer_line(std::string_view line, LexState state, std::vector<Token>& t
             continue;
         }
 
-        bool is_pair = i + 1 < len &&
-            ((c == ':' && line[i + 1] == ':') || (c == '-' && line[i + 1] == '>'));
+        bool is_pair =
+            i + 1 < len && ((c == ':' && line[i + 1] == ':') || (c == '-' && line[i + 1] == '>'));
         i += is_pair ? 2 : 1;
         tokens.push_back({ start, i - start, TokenKind::PUNCTUATION, is_in_directive });
     }
@@ -228,7 +241,7 @@ LexState lexer_line(std::string_view line, LexState state, std::vector<Token>& t
 bool lexer_is_name(char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-        c == '_' || (unsigned char)c >= 0x80;
+           c == '_' || (unsigned char)c >= 0x80;
 }
 
 static LexState make_state(LexStateKind kind, uint32_t hash)
@@ -320,7 +333,8 @@ static int find_number_end(std::string_view line, int start)
     {
         char c = line[i];
         char before = line[i - 1];
-        bool is_exponent_sign = (c == '+' || c == '-') &&
+        bool is_exponent_sign =
+            (c == '+' || c == '-') &&
             (before == 'e' || before == 'E' || before == 'p' || before == 'P') &&
             !(before == 'e' && line.substr(start, 2) == "0x");
         bool is_separator = c == '\'' && i + 1 < len && lexer_is_name(line[i + 1]);

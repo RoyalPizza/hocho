@@ -148,8 +148,8 @@ static void test_text_buffer_random()
         {
             joined += line > 0 ? "\n" : "";
             joined += text_buffer_line(buffer, line, scratch);
-            is_same = is_same &&
-                text_buffer_line_of(buffer, text_buffer_line_end(buffer, line)) == line;
+            is_same =
+                is_same && text_buffer_line_of(buffer, text_buffer_line_end(buffer, line)) == line;
         }
         is_same = is_same && text_buffer_text(buffer) == model && joined == model;
     }
@@ -232,7 +232,8 @@ static const Symbol* find_symbol(const FileSymbols& file, const std::string& nam
 }
 
 static void check_symbol(const std::string& code, const std::string& name, SymbolKind kind,
-    const std::string& container, const std::string& type, bool is_definition = true)
+                         const std::string& container, const std::string& type,
+                         bool is_definition = true)
 {
     FileSymbols file;
     parser_parse(code, file);
@@ -264,7 +265,7 @@ static void test_parser()
     check_symbol("class Game : public Base<int> { };", "Game", SymbolKind::STRUCT, "", "Base");
     check_symbol("struct Game;", "Game", SymbolKind::STRUCT, "", "", false);
     check_symbol("enum class C : int { RED, GREEN = 1 << 2, };", "GREEN", SymbolKind::ENUM_MEMBER,
-        "C", "C");
+                 "C", "C");
     check_symbol("namespace a { int b; }", "b", variable, "a", "int");
     check_symbol("extern int shared;", "shared", variable, "", "int", false);
     check_symbol("std::vector<Player*> players;", "players", variable, "", "vector");
@@ -272,19 +273,19 @@ static void test_parser()
     check_symbol("void (*callback)(int) = nullptr;", "callback", variable, "", "void");
     check_symbol("template <typename T> T get(T a);", "get", function, "", "T", false);
     check_symbol("#define MAX 3\nint a;", "MAX", SymbolKind::MACRO, "", "");
-    check_symbol("#if A\nvoid f() {\n#else\nvoid f(int) {\n#endif\n}\nint after;", "after", variable,
-        "", "int");
+    check_symbol("#if A\nvoid f() {\n#else\nvoid f(int) {\n#endif\n}\nint after;", "after",
+                 variable, "", "int");
     check_symbol("#if 0\n}}}}\n#endif\nint after;", "after", variable, "", "int");
     check_symbol("TEST(a, b) { int c; }\nint after;", "after", variable, "", "int");
     check_symbol("void broken()\n{\n    if (x) {\n\nvoid next()\n{\n}\n", "next", function, "",
-        "void");
+                 "void");
     check_symbol("int a = f(1, 2), b;", "b", variable, "", "int");
 
     // Locals at the end of the text
     std::vector<Local> locals;
     parser_locals("void f(const Player& p, int n = 3) { { int gone; } for (int i = 0; i < n; i++) "
                   "{ Foo* foo = make(); auto x = foo->bar; a = b * c; std::vector<Item> items; ",
-        locals);
+                  locals);
     std::string names;
     for (const Local& local : locals)
     {
@@ -331,7 +332,7 @@ static std::string complete(const std::string& code)
     FileSymbols copy = file;
     symbol_index_set_file(index, "C:\\main.cpp", 1, std::move(copy));
     CodeContext context = { &index, &file, std::string_view(text).substr(0, cursor),
-        "C:\\main.cpp" };
+                            "C:\\main.cpp" };
     std::vector<Suggestion> suggestions;
     int start = 0;
     resolver_complete(context, suggestions, start);
@@ -362,7 +363,7 @@ static void check_definition(const std::string& code, const std::string& path, i
     FileSymbols copy = file;
     symbol_index_set_file(index, "C:\\main.cpp", 1, std::move(copy));
     CodeContext context = { &index, &file, std::string_view(text).substr(0, cursor),
-        "C:\\main.cpp" };
+                            "C:\\main.cpp" };
     std::vector<Place> places;
     int own_line = (int)std::count(text.begin(), text.begin() + (long long)cursor, '\n');
     resolver_definitions(context, own_line, places);
@@ -371,8 +372,8 @@ static void check_definition(const std::string& code, const std::string& path, i
     if (is_right)
     {
         int at = places[0].offset < 0
-            ? places[0].line
-            : (int)std::count(text.begin(), text.begin() + places[0].offset, '\n');
+                     ? places[0].line
+                     : (int)std::count(text.begin(), text.begin() + places[0].offset, '\n');
         found = places[0].path + ":" + std::to_string(at);
         is_right = places[0].path == path && at == line;
     }
@@ -414,10 +415,10 @@ static void test_resolver()
     check_definition("void f(Player& p)\n{ p|.health = 1; }", "", 0);
     check_definition("void f()\n{\n    Player| x;\n}", header, 3);
     check_definition("Player* game_find(Game& game, int id)\n{ }\nvoid f()\n{ game_find|(); }",
-        main, 0);
+                     main, 0);
     check_definition("Player* game_find|(Game& game, int id)\n{ }", header, 7);
-    check_definition("int a;\nvoid Player::hurt(int n) { }\nvoid f(Player& p) { p.hurt|(1); }", main,
-        1);
+    check_definition("int a;\nvoid Player::hurt(int n) { }\nvoid f(Player& p) { p.hurt|(1); }",
+                     main, 1);
 
     SymbolIndex index;
     FileSymbols file;
@@ -429,7 +430,8 @@ static void test_resolver()
     std::vector<std::string> signatures;
     int argument = 0;
     check(resolver_call(context, signatures, argument) && argument == 2 &&
-            signatures[0] == "int draw(int x, float y)", "call");
+              signatures[0] == "int draw(int x, float y)",
+          "call");
 
     // Parsing a file again replaces its names
     FileSymbols other;
@@ -460,38 +462,41 @@ static void test_search()
     search_find(text, "three", {}, 100, places);
     search_hits(text, places, 5, hits);
     check(hits.size() == 1 && hits[0].line == 2 && hits[0].column == 8 &&
-            hits[0].text == "two three" && hits[0].text_column == 4, "hits");
+              hits[0].text == "two three" && hits[0].text_column == 4,
+          "hits");
 
     check(search_score_path("src\\parser.cpp", "parser") >
-            search_score_path("src\\tests\\parse_main.cpp", "parser"), "the whole name wins");
+              search_score_path("src\\tests\\parse_main.cpp", "parser"),
+          "the whole name wins");
     check(search_score_path("src\\text_buffer.cpp", "tb") > 0, "letters in order");
     check(search_score_path("src\\gui.cpp", "src/gui") > 0, "a path with slashes");
     check(search_score_path("src\\gui.cpp", "xyz") < 0, "no fit");
     check(search_score_path("src\\gui.hpp", "gui") > search_score_path("src\\big_ui.hpp", "gui"),
-        "letters together win");
+          "letters together win");
 }
 
 static void check_output(const char* text, OutputKind kind, const char* path, int line, int column)
 {
     OutputLine output = build_output_parse(text);
     check(output.kind == kind && output.path == path && output.line == line &&
-            output.column == column, "build output",
-        std::string(text) + "  gave  " + output.path + ":" + std::to_string(output.line) + ":" +
-            std::to_string(output.column) + " kind " + std::to_string((int)output.kind));
+              output.column == column,
+          "build output",
+          std::string(text) + "  gave  " + output.path + ":" + std::to_string(output.line) + ":" +
+              std::to_string(output.column) + " kind " + std::to_string((int)output.kind));
 }
 
 static void test_build_output()
 {
     OutputKind failure = OutputKind::FAILURE;
     check_output("src\\main.cpp(12): error C2065: 'x': undeclared identifier", failure,
-        "src\\main.cpp", 11, -1);
+                 "src\\main.cpp", 11, -1);
     check_output("C:\\a b\\main.cpp(12,5): warning C4100: unused", OutputKind::WARNING,
-        "C:\\a b\\main.cpp", 11, 4);
+                 "C:\\a b\\main.cpp", 11, 4);
     check_output("main.cpp(3): fatal error C1083: Cannot open include file", failure, "main.cpp",
-        2, -1);
+                 2, -1);
     check_output("src/main.cpp:12:5: error: expected ';'", failure, "src/main.cpp", 11, 4);
     check_output("C:/x/main.cpp:12:5: warning: unused", OutputKind::WARNING, "C:/x/main.cpp", 11,
-        4);
+                 4);
     check_output("\x1b[1msrc/a.c:7:1: \x1b[31merror: \x1b[0mbad", failure, "src/a.c", 6, 0);
     check_output("src/a.c:7: note: here", OutputKind::PLAIN, "src/a.c", 6, -1);
     check_output("main.obj : error LNK2019: unresolved external symbol", failure, "", -1, -1);
@@ -507,20 +512,23 @@ static void test_project()
     Project project;
     std::string error;
     check(project_parse("C:\\game\\game.hocho", project_template(), project, error), "template",
-        error);
+          error);
     check(project.name == "game" && project.commands.size() == 2 &&
-            project.commands[1].run == "build.bat release", "template commands");
+              project.commands[1].run == "build.bat release",
+          "template commands");
     check(project.folders.size() == 1 && project.folders[0] == "C:\\game", "template folder",
-        project.folders[0]);
+          project.folders[0]);
     check(project_parse("C:\\a\\b.hocho", "folders = [\"../lib\", \"src\"]", project, error) &&
-            project.folders[0] == "C:\\lib" && project.folders[1] == "C:\\a\\src", "folders");
+              project.folders[0] == "C:\\lib" && project.folders[1] == "C:\\a\\src",
+          "folders");
     check(!project_parse("C:\\a\\b.hocho", "folders = \"src\"", project, error) &&
-            error.find("list of strings") != std::string::npos, "folders must be a list", error);
+              error.find("list of strings") != std::string::npos,
+          "folders must be a list", error);
     check(!project_parse("C:\\a\\b.hocho", "folders = [", project, error), "broken file");
     check(!project_parse("C:\\a\\b.hocho", "[[command]]\nname = \"x\"", project, error),
-        "a command without run");
+          "a command without run");
     check(!project_parse("C:\\a\\b.hocho", "[command]\nname = \"x\"", project, error),
-        "one bracket");
+          "one bracket");
 }
 
 static void test_files()
@@ -533,7 +541,7 @@ static void test_files()
     check(!files_read(path + "x", content), "missing file");
     std::vector<FileEntry> entries;
     check(files_list(files_directory(path), { "txt" }, entries) && entries.size() == 1,
-        "list: no temporary file is left");
+          "list: no temporary file is left");
     check(files_extension("a\\b.c\\d.HPP") == "hpp" && files_extension("a.b\\c").empty(),
-        "extension");
+          "extension");
 }

@@ -28,7 +28,7 @@ bool project_load(const std::string& path, Project& project, std::string& error)
 
 // The same, from text that is already in memory.
 bool project_parse(const std::string& path, std::string_view text, Project& project,
-    std::string& error);
+                   std::string& error);
 
 // What a new project file contains.
 std::string project_template();

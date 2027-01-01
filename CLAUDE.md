@@ -36,3 +36,13 @@ Exceptions to the standards:
 
 - Windows only for now: `build.bat`, no `build.sh`, no platform layer.
 - Matsuri colours, but Segoe UI for the interface and JetBrains Mono for code.
+
+## Build and test
+
+- `build.bat`: debug build to `bin\hocho.exe`. `build.bat release` for optimized. Finds MSVC itself. Warnings are errors.
+- `build.bat test`: unit tests, in `src/tests/tests.cpp`. Add one with every parser or resolver fix.
+- `python src/tests/run_ui.py [name]`: UI scripts in `src/tests/ui`; commands are described in `src/driver.hpp`. Pictures go to `obj/ui/shots`: look at them after visual changes.
+- `bin\hocho.exe --profile report.txt` measures start and key press time. `--data <folder>` keeps tests away from the owner's settings; always use it.
+- After editing, run `clang-format -i` on the changed files in `src/`.
+- After every change, build and run both test suites; they must pass.
+- The version is only in `src/version.hpp`.

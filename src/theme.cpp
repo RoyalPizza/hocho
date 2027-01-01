@@ -337,7 +337,7 @@ static void apply_palette(const Palette& palette, ImGuiStyle& style)
 static ImVec4 rgb(uint32_t value)
 {
     return ImVec4((float)((value >> 16) & 0xFF) / 255.0f, (float)((value >> 8) & 0xFF) / 255.0f,
-        (float)(value & 0xFF) / 255.0f, 1.0f);
+                  (float)(value & 0xFF) / 255.0f, 1.0f);
 }
 
 static ImVec4 mix(ImVec4 a, ImVec4 b, float t)

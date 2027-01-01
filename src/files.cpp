@@ -13,7 +13,7 @@ constexpr int MAX_FOLDER_DEPTH = 64; // a link that points to its own parent wou
 static bool write_bytes(const std::wstring& path, std::string_view content);
 static uint64_t to_number(const FILETIME& time);
 static bool list_folder(const std::string& directory, const std::vector<std::string>& extensions,
-    std::vector<FileEntry>& entries, int depth);
+                        std::vector<FileEntry>& entries, int depth);
 
 std::wstring files_to_wide(std::string_view text)
 {
@@ -47,8 +47,8 @@ bool files_read(const std::string& path, std::string& content)
 {
     content.clear();
     HANDLE file = CreateFileW(files_to_wide(path).c_str(), GENERIC_READ,
-        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
-        FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
+                              FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                              OPEN_EXISTING, FILE_FLAG_SEQUENTIAL_SCAN, nullptr);
     if (file == INVALID_HANDLE_VALUE)
     {
         return false;
@@ -99,10 +99,11 @@ uint64_t files_write_time(const std::string& path)
 
 std::string files_absolute(const std::string& directory, const std::string& path)
 {
-    bool is_absolute = path.size() > 1 &&
+    bool is_absolute =
+        path.size() > 1 &&
         (path[1] == ':' || ((path[0] == '\\' || path[0] == '/') && path[1] == path[0]));
-    std::wstring joined = files_to_wide(
-        is_absolute || directory.empty() ? path : directory + "\\" + path);
+    std::wstring joined =
+        files_to_wide(is_absolute || directory.empty() ? path : directory + "\\" + path);
     DWORD size = GetFullPathNameW(joined.c_str(), 0, nullptr, nullptr);
     if (size == 0)
     {
@@ -155,7 +156,7 @@ std::string files_key(const std::string& path)
 }
 
 bool files_list(const std::string& directory, const std::vector<std::string>& extensions,
-    std::vector<FileEntry>& entries)
+                std::vector<FileEntry>& entries)
 {
     return list_folder(directory, extensions, entries, 0);
 }
@@ -178,11 +179,12 @@ static uint64_t to_number(const FILETIME& time)
 }
 
 static bool list_folder(const std::string& directory, const std::vector<std::string>& extensions,
-    std::vector<FileEntry>& entries, int depth)
+                        std::vector<FileEntry>& entries, int depth)
 {
     WIN32_FIND_DATAW data = {};
-    HANDLE find = FindFirstFileExW(files_to_wide(directory + "\\*").c_str(), FindExInfoBasic,
-        &data, FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
+    HANDLE find =
+        FindFirstFileExW(files_to_wide(directory + "\\*").c_str(), FindExInfoBasic, &data,
+                         FindExSearchNameMatch, nullptr, FIND_FIRST_EX_LARGE_FETCH);
     if (find == INVALID_HANDLE_VALUE)
     {
         return false;

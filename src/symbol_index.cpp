@@ -11,7 +11,7 @@ void symbol_index_clear(SymbolIndex& index)
 }
 
 void symbol_index_set_file(SymbolIndex& index, const std::string& path, uint64_t write_time,
-    FileSymbols&& symbols)
+                           FileSymbols&& symbols)
 {
     std::string key = files_key(path);
     int file = symbol_index_file(index, path);
@@ -79,7 +79,7 @@ const std::vector<SymbolRef>* symbol_index_find(const SymbolIndex& index, std::s
 }
 
 void symbol_index_with_prefix(const SymbolIndex& index, std::string_view prefix,
-    std::vector<int>& names)
+                              std::vector<int>& names)
 {
     names.clear();
     if (prefix.empty())

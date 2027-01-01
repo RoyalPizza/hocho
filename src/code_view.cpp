@@ -14,13 +14,13 @@ constexpr int TAB_WIDTH = 4;
 constexpr float LINE_SPACING = 1.3f; // line height, as a factor of the font size
 constexpr int WHEEL_LINES = 3;
 constexpr int MIN_NUMBER_DIGITS = 4;
-constexpr float GUTTER_GAP = 1.0f;    // around the line numbers, in letters
-constexpr float FOLD_WIDTH = 1.8f;    // of the fold arrows, in letters
-constexpr int REVEAL_MARGIN = 3;      // lines kept between the cursor and the edge
+constexpr float GUTTER_GAP = 1.0f; // around the line numbers, in letters
+constexpr float FOLD_WIDTH = 1.8f; // of the fold arrows, in letters
+constexpr int REVEAL_MARGIN = 3;   // lines kept between the cursor and the edge
 constexpr int REVEAL_COLUMNS = 6;
 constexpr double BLINK_SECONDS = 0.5;
 constexpr double BLINK_STOP_SECONDS = 10.0; // then it stays on, and the app can sleep
-constexpr int MAX_LEX_LINE = 20000;    // longer lines are drawn in one colour
+constexpr int MAX_LEX_LINE = 20000;         // longer lines are drawn in one colour
 constexpr int COMPLETION_ROWS = 10;
 constexpr int MIN_COMPLETION_PREFIX = 2;
 constexpr float COMPLETION_WIDTH = 46.0f; // in letters
@@ -52,14 +52,14 @@ struct Layout
 
 static void follow_changes(CodeView& view, const Document& document);
 static void make_layout(Layout& layout, const Document& document, const CodeViewInput& input,
-    ImVec2 size);
+                        ImVec2 size);
 static void find_hidden(const Document& document, std::vector<HiddenLines>& hidden);
 static int line_from_row(const Layout& layout, int row);
 static int row_from_line(const Layout& layout, int line);
 static void handle_mouse(CodeView& view, Document& document, const Layout& layout,
-    CodeViewResult& result);
+                         CodeViewResult& result);
 static void handle_keyboard(CodeView& view, Document& document, const Layout& layout,
-    const CodeViewInput& input);
+                            const CodeViewInput& input);
 static bool handle_completion_keys(CodeView& view, Document& document);
 static void type_text(CodeView& view, Document& document, const CodeViewInput& input);
 static void insert_newline(CodeView& view, Document& document);
@@ -67,33 +67,33 @@ static void indent_lines(CodeView& view, Document& document, bool is_outward);
 static void erase(CodeView& view, Document& document, int direction, bool is_word);
 static void move_cursor(CodeView& view, Document& document, int offset, bool is_selecting);
 static void move_rows(CodeView& view, Document& document, const Layout& layout, int rows,
-    bool is_selecting);
+                      bool is_selecting);
 static void edit(CodeView& view, Document& document, int start, int end, std::string_view text,
-    bool is_typing);
+                 bool is_typing);
 static void after_edit(CodeView& view, Document& document);
 static void update_completion(CodeView& view, Document& document, const CodeViewInput& input,
-    bool is_forced);
+                              bool is_forced);
 static void accept_completion(CodeView& view, Document& document, int item);
 static void update_hint(CodeView& view, Document& document, const CodeViewInput& input);
 static void scroll(CodeView& view, Document& document, const Layout& layout);
 static void draw_lines(CodeView& view, Document& document, const Layout& layout,
-    const CodeViewInput& input, bool is_focused);
+                       const CodeViewInput& input, bool is_focused);
 static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view line, ImVec2 origin,
-    const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code);
+                      const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code);
 static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view line, int start,
-    int end, int& byte, int& column, ImVec2 origin, ImU32 color);
+                     int end, int& byte, int& column, ImVec2 origin, ImU32 color);
 static void draw_range(ImDrawList* draw, const Layout& layout, std::string_view line,
-    ImVec2 origin, int start, int end, bool has_newline, ImU32 color);
+                       ImVec2 origin, int start, int end, bool has_newline, ImU32 color);
 static void draw_squiggle(ImDrawList* draw, float x, float end_x, float y, float scale,
-    ImU32 color);
+                          ImU32 color);
 static ImU32 token_color(std::string_view line, const std::vector<Token>& tokens, size_t i,
-    const SymbolIndex& index);
+                         const SymbolIndex& index);
 static void draw_completion(CodeView& view, Document& document, const Layout& layout);
 static void draw_hint(const CodeView& view, const Document& document, const Layout& layout);
-static ImVec2 screen_position(const CodeView& view, const Document& document,
-    const Layout& layout, int offset);
+static ImVec2 screen_position(const CodeView& view, const Document& document, const Layout& layout,
+                              int offset);
 static int offset_at(const CodeView& view, const Document& document, const Layout& layout,
-    ImVec2 point);
+                     ImVec2 point);
 static int byte_length(std::string_view text, int byte);
 static int decode(std::string_view text, int byte, int len);
 static int char_columns(std::string_view text, int byte, int len, int column);
@@ -127,7 +127,7 @@ CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeView
         view.is_focus_wanted = false;
     }
     ImGui::InvisibleButton("##code", size,
-        ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
+                           ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
     handle_mouse(view, document, layout, result);
     result.is_focused = ImGui::IsWindowFocused();
     // The key that brought the focus here (Escape or Enter somewhere else) isn't meant for this
@@ -154,11 +154,10 @@ CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeView
     draw_lines(view, document, layout, input, result.is_focused);
 
     ImGuiWindow* window = ImGui::GetCurrentWindow();
-    ImRect bar(ImVec2(layout.max.x, layout.min.y),
-        ImVec2(layout.max.x + scrollbar, layout.max.y));
+    ImRect bar(ImVec2(layout.max.x, layout.min.y), ImVec2(layout.max.x + scrollbar, layout.max.y));
     ImS64 content = (ImS64)((double)layout.row_count * layout.line_height + size.y / 2.0f);
     ImGui::ScrollbarEx(bar, window->GetID("##scrollbar"), ImGuiAxis_Y, &view.scroll_y,
-        (ImS64)size.y, std::max(content, (ImS64)size.y));
+                       (ImS64)size.y, std::max(content, (ImS64)size.y));
 
     if (view.hint.is_open && !view.completion.is_open)
     {
@@ -204,7 +203,7 @@ void code_view_select(CodeView& view, Document& document, int start, int end)
 std::string code_view_selection(const CodeView& view, const Document& document)
 {
     return text_buffer_range(document.buffer, std::min(view.cursor, view.anchor),
-        std::max(view.cursor, view.anchor));
+                             std::max(view.cursor, view.anchor));
 }
 
 void code_view_undo(CodeView& view, Document& document)
@@ -241,7 +240,7 @@ void code_view_cut(CodeView& view, Document& document)
         int line = text_buffer_line_of(document.buffer, view.cursor);
         start = text_buffer_line_start(document.buffer, line);
         end = std::min(text_buffer_line_end(document.buffer, line) + 1,
-            text_buffer_size(document.buffer));
+                       text_buffer_size(document.buffer));
     }
     edit(view, document, start, end, "", false);
 }
@@ -254,7 +253,7 @@ void code_view_copy(const CodeView& view, const Document& document)
         // Nothing selected: the whole line, as in Visual Studio
         int line = text_buffer_line_of(document.buffer, view.cursor);
         text = text_buffer_range(document.buffer, text_buffer_line_start(document.buffer, line),
-            text_buffer_line_end(document.buffer, line));
+                                 text_buffer_line_end(document.buffer, line));
         text += '\n';
     }
     ImGui::SetClipboardText(text.c_str());
@@ -280,7 +279,7 @@ void code_view_paste(CodeView& view, Document& document)
         }
     }
     edit(view, document, std::min(view.cursor, view.anchor), std::max(view.cursor, view.anchor),
-        text, false);
+         text, false);
 }
 
 void code_view_select_all(CodeView& view, const Document& document)
@@ -290,7 +289,7 @@ void code_view_select_all(CodeView& view, const Document& document)
 }
 
 void code_view_replace(CodeView& view, Document& document, int start, int end,
-    std::string_view text)
+                       std::string_view text)
 {
     edit(view, document, start, end, text, false);
 }
@@ -300,7 +299,7 @@ int code_view_column(const Document& document, int offset)
     std::string scratch;
     int line = text_buffer_line_of(document.buffer, offset);
     return column_at(text_buffer_line(document.buffer, line, scratch),
-        offset - text_buffer_line_start(document.buffer, line));
+                     offset - text_buffer_line_start(document.buffer, line));
 }
 
 // -------------------------------------------------------------------------
@@ -332,7 +331,7 @@ static void follow_changes(CodeView& view, const Document& document)
 }
 
 static void make_layout(Layout& layout, const Document& document, const CodeViewInput& input,
-    ImVec2 size)
+                        ImVec2 size)
 {
     if (layout.font == nullptr)
     {
@@ -349,8 +348,7 @@ static void make_layout(Layout& layout, const Document& document, const CodeView
         digits++;
     }
     digits = std::max(digits, MIN_NUMBER_DIGITS);
-    layout.gutter_right = layout.min.x +
-        floorf(((float)digits + GUTTER_GAP) * layout.char_width);
+    layout.gutter_right = layout.min.x + floorf(((float)digits + GUTTER_GAP) * layout.char_width);
     layout.text_x = floorf(layout.gutter_right + FOLD_WIDTH * layout.char_width);
     find_hidden(document, layout.hidden);
     layout.row_count = text_buffer_line_count(document.buffer);
@@ -410,30 +408,30 @@ static int row_from_line(const Layout& layout, int line)
     return row;
 }
 
-static ImVec2 screen_position(const CodeView& view, const Document& document,
-    const Layout& layout, int offset)
+static ImVec2 screen_position(const CodeView& view, const Document& document, const Layout& layout,
+                              int offset)
 {
     std::string scratch;
     int line = text_buffer_line_of(document.buffer, offset);
     int column = column_at(text_buffer_line(document.buffer, line, scratch),
-        offset - text_buffer_line_start(document.buffer, line));
+                           offset - text_buffer_line_start(document.buffer, line));
     double y = (double)row_from_line(layout, line) * layout.line_height - (double)view.scroll_y;
     return ImVec2(layout.text_x + (float)column * layout.char_width - view.scroll_x,
-        layout.min.y + (float)y);
+                  layout.min.y + (float)y);
 }
 
 static int offset_at(const CodeView& view, const Document& document, const Layout& layout,
-    ImVec2 point)
+                     ImVec2 point)
 {
     int row = (int)floor(((double)(point.y - layout.min.y) + (double)view.scroll_y) /
-        layout.line_height);
+                         layout.line_height);
     row = std::clamp(row, 0, layout.row_count - 1);
     int line = std::min(line_from_row(layout, row), text_buffer_line_count(document.buffer) - 1);
     float column = (point.x - layout.text_x + view.scroll_x) / layout.char_width;
     std::string scratch;
     std::string_view text = text_buffer_line(document.buffer, line, scratch);
     return text_buffer_line_start(document.buffer, line) +
-        byte_at(text, (int)floorf(std::max(column, 0.0f) + 0.5f), true);
+           byte_at(text, (int)floorf(std::max(column, 0.0f) + 0.5f), true);
 }
 
 // Bring the cursor into view if asked, and keep the scroll position inside the text.
@@ -445,7 +443,7 @@ static void scroll(CodeView& view, Document& document, const Layout& layout)
         int line = text_buffer_line_of(document.buffer, view.cursor);
         double y = (double)row_from_line(layout, line) * layout.line_height;
         double margin = std::min((double)REVEAL_MARGIN * layout.line_height,
-            (double)(height - layout.line_height) / 2.0);
+                                 (double)(height - layout.line_height) / 2.0);
         margin = std::max(margin, 0.0);
         double top = y - margin;
         double bottom = y + layout.line_height + margin - height;
@@ -485,7 +483,7 @@ static void scroll(CodeView& view, Document& document, const Layout& layout)
 // -------------------------------------------------------------------------
 
 static void handle_mouse(CodeView& view, Document& document, const Layout& layout,
-    CodeViewResult& result)
+                         CodeViewResult& result)
 {
     const ImGuiIO& io = ImGui::GetIO();
     bool is_hovered = ImGui::IsItemHovered();
@@ -585,9 +583,9 @@ static void handle_mouse(CodeView& view, Document& document, const Layout& layou
         view.wanted_column = -1;
 
         // Past the edge: scroll along, faster the further out
-        float over = io.MousePos.y < layout.min.y ? io.MousePos.y - layout.min.y
-            : io.MousePos.y > layout.max.y        ? io.MousePos.y - layout.max.y
-                                                  : 0.0f;
+        float over = io.MousePos.y < layout.min.y   ? io.MousePos.y - layout.min.y
+                     : io.MousePos.y > layout.max.y ? io.MousePos.y - layout.max.y
+                                                    : 0.0f;
         view.scroll_y += (ImS64)(over * 0.5f);
     }
 
@@ -595,7 +593,8 @@ static void handle_mouse(CodeView& view, Document& document, const Layout& layou
     {
         int offset = offset_at(view, document, layout, io.MousePos);
         bool is_in_selection = offset >= std::min(view.cursor, view.anchor) &&
-            offset <= std::max(view.cursor, view.anchor) && view.cursor != view.anchor;
+                               offset <= std::max(view.cursor, view.anchor) &&
+                               view.cursor != view.anchor;
         if (!is_in_selection)
         {
             view.cursor = offset;
@@ -635,7 +634,7 @@ static bool is_pressed(ImGuiKey key)
 }
 
 static void handle_keyboard(CodeView& view, Document& document, const Layout& layout,
-    const CodeViewInput& input)
+                            const CodeViewInput& input)
 {
     const ImGuiIO& io = ImGui::GetIO();
     bool is_ctrl = io.KeyCtrl && !io.KeyAlt; // Ctrl+Alt is AltGr, which types letters
@@ -658,16 +657,16 @@ static void handle_keyboard(CodeView& view, Document& document, const Layout& la
 
     if (is_pressed(ImGuiKey_LeftArrow))
     {
-        int to = is_ctrl ? word_boundary(document, view.cursor, -1)
-            : start != end && !is_shift ? start
-                                        : previous_offset(document, view.cursor);
+        int to = is_ctrl                     ? word_boundary(document, view.cursor, -1)
+                 : start != end && !is_shift ? start
+                                             : previous_offset(document, view.cursor);
         move_cursor(view, document, to, is_shift);
     }
     else if (is_pressed(ImGuiKey_RightArrow))
     {
-        int to = is_ctrl ? word_boundary(document, view.cursor, 1)
-            : start != end && !is_shift ? end
-                                        : next_offset(document, view.cursor);
+        int to = is_ctrl                     ? word_boundary(document, view.cursor, 1)
+                 : start != end && !is_shift ? end
+                                             : next_offset(document, view.cursor);
         move_cursor(view, document, to, is_shift);
     }
     else if (is_pressed(ImGuiKey_UpArrow))
@@ -711,7 +710,7 @@ static void handle_keyboard(CodeView& view, Document& document, const Layout& la
     else if (is_pressed(ImGuiKey_End))
     {
         move_cursor(view, document, is_ctrl ? size : text_buffer_line_end(document.buffer, line),
-            is_shift);
+                    is_shift);
     }
     else if (is_ctrl && is_pressed(ImGuiKey_A))
     {
@@ -788,7 +787,7 @@ static void handle_keyboard(CodeView& view, Document& document, const Layout& la
     else if (!is_ctrl && is_pressed(ImGuiKey_Tab))
     {
         bool is_many_lines = text_buffer_line_of(document.buffer, start) !=
-            text_buffer_line_of(document.buffer, end);
+                             text_buffer_line_of(document.buffer, end);
         if (is_shift || is_many_lines)
         {
             indent_lines(view, document, is_shift);
@@ -803,7 +802,7 @@ static void handle_keyboard(CodeView& view, Document& document, const Layout& la
             int width = (int)document.indent.size();
             int column = code_view_column(document, start);
             edit(view, document, start, end, std::string((size_t)(width - column % width), ' '),
-                true);
+                 true);
         }
     }
     else if (!is_ctrl && io.InputQueueCharacters.Size > 0)
@@ -849,11 +848,10 @@ static bool handle_completion_keys(CodeView& view, Document& document)
         completion.is_open = false;
         return true;
     }
-    if (is_pressed(ImGuiKey_Tab) || is_pressed(ImGuiKey_Enter) ||
-        is_pressed(ImGuiKey_KeypadEnter))
+    if (is_pressed(ImGuiKey_Tab) || is_pressed(ImGuiKey_Enter) || is_pressed(ImGuiKey_KeypadEnter))
     {
         std::string typed = text_buffer_range(document.buffer, completion.replace_start,
-            std::max(view.cursor, completion.replace_start));
+                                              std::max(view.cursor, completion.replace_start));
         completion.is_open = false;
         if (typed == completion.items[(size_t)completion.selected].text)
         {
@@ -863,8 +861,8 @@ static bool handle_completion_keys(CodeView& view, Document& document)
         return true;
     }
     bool is_leaving = is_pressed(ImGuiKey_LeftArrow) || is_pressed(ImGuiKey_RightArrow) ||
-        is_pressed(ImGuiKey_Home) || is_pressed(ImGuiKey_End) || is_pressed(ImGuiKey_PageUp) ||
-        is_pressed(ImGuiKey_PageDown);
+                      is_pressed(ImGuiKey_Home) || is_pressed(ImGuiKey_End) ||
+                      is_pressed(ImGuiKey_PageUp) || is_pressed(ImGuiKey_PageDown);
     if (is_leaving)
     {
         completion.is_open = false;
@@ -903,7 +901,7 @@ static void type_text(CodeView& view, Document& document, const CodeViewInput& i
         {
             int open_line = text_buffer_line_of(document.buffer, open);
             edit(view, document, line_start, start,
-                line_indent(document, open_line, INT32_MAX) + "}", false);
+                 line_indent(document, open_line, INT32_MAX) + "}", false);
             view.completion.is_open = false;
             return;
         }
@@ -920,7 +918,8 @@ static void type_text(CodeView& view, Document& document, const CodeViewInput& i
         update_hint(view, document, input);
     }
     bool is_member = last == '.' || (view.cursor >= 2 && (last == '>' || last == ':') &&
-        text_buffer_at(document.buffer, view.cursor - 2) == (last == '>' ? '-' : ':'));
+                                     text_buffer_at(document.buffer, view.cursor - 2) ==
+                                         (last == '>' ? '-' : ':'));
     if (lexer_is_name(last) || is_member)
     {
         update_completion(view, document, input, is_member);
@@ -941,13 +940,13 @@ static void insert_newline(CodeView& view, Document& document)
     std::string text = "\n" + indent;
     int before = start - 1;
     while (before >= 0 && (text_buffer_at(document.buffer, before) == ' ' ||
-        text_buffer_at(document.buffer, before) == '\t'))
+                           text_buffer_at(document.buffer, before) == '\t'))
     {
         before--;
     }
     bool is_after_open = before >= 0 && text_buffer_at(document.buffer, before) == '{';
-    bool is_before_close = end < text_buffer_size(document.buffer) &&
-        text_buffer_at(document.buffer, end) == '}';
+    bool is_before_close =
+        end < text_buffer_size(document.buffer) && text_buffer_at(document.buffer, end) == '}';
     if (is_after_open)
     {
         text += document.indent;
@@ -1022,7 +1021,8 @@ static void erase(CodeView& view, Document& document, int direction, bool is_wor
         int line = text_buffer_line_of(document.buffer, end);
         int column = end - text_buffer_line_start(document.buffer, line);
         int width = (int)document.indent.size();
-        bool is_in_indent = column > 0 && document.indent != "\t" &&
+        bool is_in_indent =
+            column > 0 && document.indent != "\t" &&
             line_indent(document, line, column) == std::string((size_t)column, ' ');
         if (!is_word && is_in_indent)
         {
@@ -1052,10 +1052,10 @@ static void move_cursor(CodeView& view, Document& document, int offset, bool is_
 }
 
 static void move_rows(CodeView& view, Document& document, const Layout& layout, int rows,
-    bool is_selecting)
+                      bool is_selecting)
 {
-    int column = view.wanted_column >= 0 ? view.wanted_column
-                                         : code_view_column(document, view.cursor);
+    int column =
+        view.wanted_column >= 0 ? view.wanted_column : code_view_column(document, view.cursor);
     int line = text_buffer_line_of(document.buffer, view.cursor);
     int row = std::clamp(row_from_line(layout, line) + rows, 0, layout.row_count - 1);
     if (rows != 1 && rows != -1)
@@ -1070,7 +1070,7 @@ static void move_rows(CodeView& view, Document& document, const Layout& layout, 
 }
 
 static void edit(CodeView& view, Document& document, int start, int end, std::string_view text,
-    bool is_typing)
+                 bool is_typing)
 {
     text_buffer_replace(document.buffer, start, end, text, is_typing);
     view.cursor = start + (int)text.size();
@@ -1092,7 +1092,7 @@ static void after_edit(CodeView& view, Document& document)
 // -------------------------------------------------------------------------
 
 static void update_completion(CodeView& view, Document& document, const CodeViewInput& input,
-    bool is_forced)
+                              bool is_forced)
 {
     Completion& completion = view.completion;
     bool was_open = completion.is_open;
@@ -1106,12 +1106,12 @@ static void update_completion(CodeView& view, Document& document, const CodeView
     resolver_complete(context, completion.items, completion.replace_start);
     int typed = view.cursor - completion.replace_start;
     bool is_member = completion.replace_start > 0 && typed > 0 &&
-        (text[(size_t)completion.replace_start - 1] == '.' ||
-            text[(size_t)completion.replace_start - 1] == '>' ||
-            text[(size_t)completion.replace_start - 1] == ':');
+                     (text[(size_t)completion.replace_start - 1] == '.' ||
+                      text[(size_t)completion.replace_start - 1] == '>' ||
+                      text[(size_t)completion.replace_start - 1] == ':');
     bool is_long_enough = is_forced || was_open || is_member || typed >= MIN_COMPLETION_PREFIX;
-    bool is_only_itself = completion.items.size() == 1 &&
-        (int)completion.items[0].text.size() == typed;
+    bool is_only_itself =
+        completion.items.size() == 1 && (int)completion.items[0].text.size() == typed;
     completion.is_open = is_long_enough && !completion.items.empty() && !is_only_itself;
     completion.selected = 0;
     completion.first_shown = 0;
@@ -1142,13 +1142,13 @@ static void draw_completion(CodeView& view, Document& document, const Layout& la
     const ThemeColors& colors = theme_colors();
     int count = (int)completion.items.size();
     int rows = std::min(count, COMPLETION_ROWS);
-    completion.first_shown = std::clamp(completion.first_shown, completion.selected - rows + 1,
-        completion.selected);
+    completion.first_shown =
+        std::clamp(completion.first_shown, completion.selected - rows + 1, completion.selected);
 
     ImVec2 origin = screen_position(view, document, layout, completion.replace_start);
     float padding = layout.char_width;
     ImVec2 size(COMPLETION_WIDTH * layout.char_width,
-        (float)(rows + 1) * layout.line_height + padding * 2.0f);
+                (float)(rows + 1) * layout.line_height + padding * 2.0f);
     ImVec2 position(origin.x - padding, origin.y + layout.line_height);
     ImVec2 screen = ImGui::GetMainViewport()->Size;
     if (position.y + size.y > screen.y)
@@ -1160,16 +1160,17 @@ static void draw_completion(CodeView& view, Document& document, const Layout& la
     ImGui::SetNextWindowPos(position);
     ImGui::SetNextWindowSize(size);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-        ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
+    ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
         ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_Tooltip;
     ImGui::Begin("##completion", nullptr, flags);
     ImGui::PopStyleVar();
     ImDrawList* draw = ImGui::GetWindowDrawList();
     draw->AddRectFilled(position, ImVec2(position.x + size.x, position.y + size.y), colors.panel,
-        ImGui::GetStyle().PopupRounding);
+                        ImGui::GetStyle().PopupRounding);
     draw->AddRect(position, ImVec2(position.x + size.x, position.y + size.y), colors.border,
-        ImGui::GetStyle().PopupRounding);
+                  ImGui::GetStyle().PopupRounding);
 
     const ImGuiIO& io = ImGui::GetIO();
     ImRect bounds(position, ImVec2(position.x + size.x, position.y + size.y));
@@ -1191,7 +1192,8 @@ static void draw_completion(CodeView& view, Document& document, const Layout& la
         if (item == completion.selected || is_row_hovered)
         {
             draw->AddRectFilled(row, row_end,
-                item == completion.selected ? colors.selection : colors.current_line);
+                                item == completion.selected ? colors.selection
+                                                            : colors.current_line);
         }
         ImU32 color = colors.text;
         switch (suggestion.kind)
@@ -1217,7 +1219,7 @@ static void draw_completion(CodeView& view, Document& document, const Layout& la
         }
         draw->PushClipRect(row, ImVec2(row_end.x - padding, row_end.y), true);
         draw->AddText(ImVec2(row.x + padding, row.y + text_offset), color,
-            suggestion.text.c_str());
+                      suggestion.text.c_str());
         draw->PopClipRect();
     }
 
@@ -1227,7 +1229,7 @@ static void draw_completion(CodeView& view, Document& document, const Layout& la
     draw->AddLine(ImVec2(position.x, line_y), ImVec2(position.x + size.x, line_y), colors.border);
     draw->PushClipRect(position, ImVec2(position.x + size.x - padding, position.y + size.y), true);
     draw->AddText(ImVec2(position.x + padding, line_y + text_offset + padding / 2.0f),
-        colors.text_dim, selected.signature.c_str());
+                  colors.text_dim, selected.signature.c_str());
     draw->PopClipRect();
     if (is_hovered && io.MouseWheel != 0.0f)
     {
@@ -1248,7 +1250,7 @@ static void draw_hint(const CodeView& view, const Document& document, const Layo
     float padding = layout.char_width;
     ImVec2 origin = screen_position(view, document, layout, view.cursor);
     ImVec2 size((float)longest * layout.char_width + padding * 2.0f,
-        (float)view.hint.signatures.size() * layout.line_height + padding);
+                (float)view.hint.signatures.size() * layout.line_height + padding);
     ImVec2 position(origin.x, origin.y - size.y - 2.0f);
     if (position.y < layout.min.y)
     {
@@ -1292,13 +1294,13 @@ static void draw_hint(const CodeView& view, const Document& document, const Layo
         const char* text = signature.c_str();
         float x = position.x + padding;
         draw->AddText(layout.font, layout.font_size, ImVec2(x, y), colors.text_dim, text,
-            text + argument_start);
+                      text + argument_start);
         draw->AddText(layout.font, layout.font_size,
-            ImVec2(x + (float)argument_start * layout.char_width, y), colors.accent,
-            text + argument_start, text + argument_end);
+                      ImVec2(x + (float)argument_start * layout.char_width, y), colors.accent,
+                      text + argument_start, text + argument_end);
         draw->AddText(layout.font, layout.font_size,
-            ImVec2(x + (float)argument_end * layout.char_width, y), colors.text_dim,
-            text + argument_end, text + signature.size());
+                      ImVec2(x + (float)argument_end * layout.char_width, y), colors.text_dim,
+                      text + argument_end, text + signature.size());
         y += layout.line_height;
     }
 }
@@ -1308,7 +1310,7 @@ static void draw_hint(const CodeView& view, const Document& document, const Layo
 // -------------------------------------------------------------------------
 
 static void draw_lines(CodeView& view, Document& document, const Layout& layout,
-    const CodeViewInput& input, bool is_focused)
+                       const CodeViewInput& input, bool is_focused)
 {
     const ThemeColors& colors = theme_colors();
     const ImGuiIO& io = ImGui::GetIO();
@@ -1322,8 +1324,8 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
     int cursor_line = text_buffer_line_of(document.buffer, view.cursor);
     int line_count = text_buffer_line_count(document.buffer);
     int first_row = (int)((double)view.scroll_y / layout.line_height);
-    int last_row = (int)(((double)view.scroll_y + layout.max.y - layout.min.y) /
-        layout.line_height);
+    int last_row =
+        (int)(((double)view.scroll_y + layout.max.y - layout.min.y) / layout.line_height);
     last_row = std::min(last_row, layout.row_count - 1);
     float text_offset = floorf((layout.line_height - layout.font_size) / 2.0f);
     size_t fold = 0;
@@ -1339,8 +1341,7 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
         {
             break;
         }
-        float y = layout.min.y +
-            (float)((double)row * layout.line_height - (double)view.scroll_y);
+        float y = layout.min.y + (float)((double)row * layout.line_height - (double)view.scroll_y);
         ImVec2 origin(layout.text_x - view.scroll_x, y);
         LexState state = document.is_code ? document_line_state(document, line) : LexState{};
         std::string_view text = text_buffer_line(document.buffer, line, scratch);
@@ -1352,37 +1353,37 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
         if (line == cursor_line && select_start == select_end)
         {
             draw->AddRectFilled(ImVec2(layout.gutter_right, y),
-                ImVec2(layout.max.x, y + layout.line_height), colors.current_line);
+                                ImVec2(layout.max.x, y + layout.line_height), colors.current_line);
         }
         draw->PopClipRect();
         draw->PushClipRect(ImVec2(layout.text_x - 2.0f, layout.min.y), layout.max, true);
         if (input.matches != nullptr)
         {
             auto match = std::lower_bound(input.matches->begin(), input.matches->end(),
-                line_start - input.match_len + 1);
+                                          line_start - input.match_len + 1);
             for (; match != input.matches->end() && *match <= line_end; ++match)
             {
                 draw_range(draw, layout, text, origin, std::max(*match - line_start, 0),
-                    std::min(*match + input.match_len, line_end) - line_start, false,
-                    colors.match);
+                           std::min(*match + input.match_len, line_end) - line_start, false,
+                           colors.match);
             }
         }
         if (select_start < select_end && select_start <= line_end && select_end > line_start)
         {
             draw_range(draw, layout, text, origin, std::max(select_start, line_start) - line_start,
-                std::min(select_end, line_end) - line_start, select_end > line_end,
-                is_focused || input.matches != nullptr ? colors.selection
-                                                       : colors.selection_inactive);
+                       std::min(select_end, line_end) - line_start, select_end > line_end,
+                       is_focused || input.matches != nullptr ? colors.selection
+                                                              : colors.selection_inactive);
             bool is_match = input.matches != nullptr && select_end <= line_end &&
-                select_end - select_start == input.match_len;
+                            select_end - select_start == input.match_len;
             if (is_match)
             {
                 float x = origin.x +
-                    (float)column_at(text, select_start - line_start) * layout.char_width;
-                float end_x = origin.x +
-                    (float)column_at(text, select_end - line_start) * layout.char_width;
+                          (float)column_at(text, select_start - line_start) * layout.char_width;
+                float end_x =
+                    origin.x + (float)column_at(text, select_end - line_start) * layout.char_width;
                 draw->AddRect(ImVec2(x - scale, y), ImVec2(end_x + scale, y + layout.line_height),
-                    colors.accent, 0.0f, 0, scale);
+                              colors.accent, 0.0f, 0, scale);
             }
         }
 
@@ -1394,7 +1395,7 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
             lexer_line(text, state, tokens);
         }
         draw_code(draw, layout, text, ImVec2(origin.x, origin.y + text_offset), tokens,
-            *input.index, !is_plain);
+                  *input.index, !is_plain);
 
         for (const Diagnostic& diagnostic : document.diagnostics)
         {
@@ -1418,16 +1419,16 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
             float end_x = origin.x + (float)column_at(text, to) * layout.char_width;
             end_x = std::max(end_x, x + layout.char_width);
             draw_squiggle(draw, x, end_x, y + layout.line_height - 3.0f * scale, scale,
-                diagnostic.is_error ? colors.error : colors.warning);
+                          diagnostic.is_error ? colors.error : colors.warning);
             bool is_over = is_mouse_here && io.MousePos.y >= y &&
-                io.MousePos.y < y + layout.line_height && io.MousePos.x < end_x &&
-                io.MousePos.x >= x;
+                           io.MousePos.y < y + layout.line_height && io.MousePos.x < end_x &&
+                           io.MousePos.x >= x;
             hovered = is_over ? &diagnostic : hovered;
         }
 
         // With Ctrl down, a name under the mouse is a link
-        bool is_mouse_on_line = is_mouse_here && io.MousePos.y >= y &&
-            io.MousePos.y < y + layout.line_height;
+        bool is_mouse_on_line =
+            is_mouse_here && io.MousePos.y >= y && io.MousePos.y < y + layout.line_height;
         if (is_mouse_on_line && io.KeyCtrl && !io.KeyAlt)
         {
             int start = 0;
@@ -1435,10 +1436,10 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
             word_around(document, offset_at(view, document, layout, io.MousePos), start, end);
             if (end > start && lexer_is_name(text_buffer_at(document.buffer, start)))
             {
-                float x = origin.x +
-                    (float)column_at(text, start - line_start) * layout.char_width;
-                float end_x = origin.x +
-                    (float)column_at(text, end - line_start) * layout.char_width;
+                float x =
+                    origin.x + (float)column_at(text, start - line_start) * layout.char_width;
+                float end_x =
+                    origin.x + (float)column_at(text, end - line_start) * layout.char_width;
                 float line_y = y + layout.line_height - 2.0f * scale;
                 draw->AddLine(ImVec2(x, line_y), ImVec2(end_x, line_y), colors.accent, scale);
             }
@@ -1446,12 +1447,14 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
 
         // The cursor
         double since = ImGui::GetTime() - view.last_input_time;
-        bool is_lit = since > BLINK_STOP_SECONDS || fmod(since, BLINK_SECONDS * 2.0) < BLINK_SECONDS;
+        bool is_lit =
+            since > BLINK_STOP_SECONDS || fmod(since, BLINK_SECONDS * 2.0) < BLINK_SECONDS;
         if (line == cursor_line && is_focused && is_lit)
         {
-            float x = origin.x +
-                (float)column_at(text, view.cursor - line_start) * layout.char_width;
-            draw->AddRectFilled(ImVec2(x - 1.0f, y),
+            float x =
+                origin.x + (float)column_at(text, view.cursor - line_start) * layout.char_width;
+            draw->AddRectFilled(
+                ImVec2(x - 1.0f, y),
                 ImVec2(x - 1.0f + floorf(CURSOR_WIDTH * scale), y + layout.line_height),
                 colors.cursor);
         }
@@ -1464,40 +1467,42 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
         bool has_fold = fold < document.folds.size() && document.folds[fold].first_line == line;
         if (has_fold && document.folds[fold].is_folded)
         {
-            float x = origin.x + ((float)column_at(text, (int)text.size()) + 1.0f) *
-                layout.char_width;
+            float x =
+                origin.x + ((float)column_at(text, (int)text.size()) + 1.0f) * layout.char_width;
             ImVec2 box(x, y + 2.0f * scale);
             ImVec2 box_end(x + 4.0f * layout.char_width, y + layout.line_height - 2.0f * scale);
             draw->AddRect(box, box_end, colors.border, 3.0f * scale);
             draw->AddText(layout.font, layout.font_size,
-                ImVec2(x + layout.char_width / 2.0f, y + text_offset), colors.text_dim, "...");
+                          ImVec2(x + layout.char_width / 2.0f, y + text_offset), colors.text_dim,
+                          "...");
         }
         draw->PopClipRect();
         if (has_fold)
         {
             float size = layout.char_width * 0.45f;
             ImVec2 center((layout.gutter_right + layout.text_x) / 2.0f,
-                y + layout.line_height / 2.0f);
+                          y + layout.line_height / 2.0f);
             bool is_near = ImGui::IsWindowHovered() && io.MousePos.x < layout.text_x;
-            ImU32 color = document.folds[fold].is_folded || is_near ? colors.text_dim
-                                                                    : colors.border;
+            ImU32 color =
+                document.folds[fold].is_folded || is_near ? colors.text_dim : colors.border;
             if (document.folds[fold].is_folded)
             {
                 draw->AddTriangleFilled(ImVec2(center.x - size * 0.6f, center.y - size),
-                    ImVec2(center.x + size * 0.8f, center.y),
-                    ImVec2(center.x - size * 0.6f, center.y + size), color);
+                                        ImVec2(center.x + size * 0.8f, center.y),
+                                        ImVec2(center.x - size * 0.6f, center.y + size), color);
             }
             else
             {
                 draw->AddTriangleFilled(ImVec2(center.x - size, center.y - size * 0.6f),
-                    ImVec2(center.x + size, center.y - size * 0.6f),
-                    ImVec2(center.x, center.y + size * 0.8f), color);
+                                        ImVec2(center.x + size, center.y - size * 0.6f),
+                                        ImVec2(center.x, center.y + size * 0.8f), color);
             }
         }
 
         char number[16];
         int digits = snprintf(number, sizeof(number), "%d", line + 1);
-        draw->AddText(layout.font, layout.font_size,
+        draw->AddText(
+            layout.font, layout.font_size,
             ImVec2(layout.gutter_right - (float)digits * layout.char_width, y + text_offset),
             line == cursor_line ? colors.line_number_current : colors.line_number, number);
     }
@@ -1512,20 +1517,20 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
 }
 
 static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view line, ImVec2 origin,
-    const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code)
+                      const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code)
 {
     int byte = 0;
     int column = 0;
     if (!is_code)
     {
         draw_run(draw, layout, line, 0, (int)line.size(), byte, column, origin,
-            theme_colors().text);
+                 theme_colors().text);
         return;
     }
     for (size_t i = 0; i < tokens.size(); i++)
     {
         draw_run(draw, layout, line, tokens[i].start, tokens[i].start + tokens[i].len, byte,
-            column, origin, token_color(line, tokens, i, index));
+                 column, origin, token_color(line, tokens, i, index));
     }
 }
 
@@ -1533,7 +1538,7 @@ static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view l
 // and move along. Plain letters go out in one piece; tabs and others one by one, so that
 // everything stays on the grid.
 static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view line, int start,
-    int end, int& byte, int& column, ImVec2 origin, ImU32 color)
+                     int end, int& byte, int& column, ImVec2 origin, ImU32 color)
 {
     while (byte < start)
     {
@@ -1562,8 +1567,8 @@ static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view li
             int visible = (int)((layout.max.x - x) / layout.char_width) + 2;
             int last = std::min(run, byte + std::max(visible, hidden));
             draw->AddText(layout.font, layout.font_size,
-                ImVec2(x + (float)hidden * layout.char_width, origin.y), color,
-                line.data() + byte + hidden, line.data() + last);
+                          ImVec2(x + (float)hidden * layout.char_width, origin.y), color,
+                          line.data() + byte + hidden, line.data() + last);
             column += run - byte;
             byte = run;
             continue;
@@ -1572,7 +1577,7 @@ static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view li
         if ((unsigned char)line[(size_t)byte] >= 0x80)
         {
             draw->AddText(layout.font, layout.font_size, ImVec2(x, origin.y), color,
-                line.data() + byte, line.data() + byte + len);
+                          line.data() + byte, line.data() + byte + len);
         }
         column += char_columns(line, byte, len, column);
         byte += len;
@@ -1580,16 +1585,16 @@ static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view li
 }
 
 static void draw_range(ImDrawList* draw, const Layout& layout, std::string_view line,
-    ImVec2 origin, int start, int end, bool has_newline, ImU32 color)
+                       ImVec2 origin, int start, int end, bool has_newline, ImU32 color)
 {
     float x = origin.x + (float)column_at(line, start) * layout.char_width;
-    float end_x = origin.x +
-        ((float)column_at(line, end) + (has_newline ? 0.6f : 0.0f)) * layout.char_width;
+    float end_x =
+        origin.x + ((float)column_at(line, end) + (has_newline ? 0.6f : 0.0f)) * layout.char_width;
     draw->AddRectFilled(ImVec2(x, origin.y), ImVec2(end_x, origin.y + layout.line_height), color);
 }
 
 static void draw_squiggle(ImDrawList* draw, float x, float end_x, float y, float scale,
-    ImU32 color)
+                          ImU32 color)
 {
     float step = SQUIGGLE_SIZE * scale;
     end_x = std::min(end_x, x + ImGui::GetWindowWidth());
@@ -1598,7 +1603,7 @@ static void draw_squiggle(ImDrawList* draw, float x, float end_x, float y, float
     {
         float next = x + step;
         draw->AddLine(ImVec2(x, y + (is_up ? step : 0.0f)),
-            ImVec2(next, y + (is_up ? 0.0f : step)), color, scale);
+                      ImVec2(next, y + (is_up ? 0.0f : step)), color, scale);
         is_up = !is_up;
         x = next;
     }
@@ -1606,7 +1611,7 @@ static void draw_squiggle(ImDrawList* draw, float x, float end_x, float y, float
 
 // Names get the colour of what they mean: a call, a type or a macro.
 static ImU32 token_color(std::string_view line, const std::vector<Token>& tokens, size_t i,
-    const SymbolIndex& index)
+                         const SymbolIndex& index)
 {
     const Token& token = tokens[i];
     if (token.kind != TokenKind::IDENTIFIER)
@@ -1614,12 +1619,13 @@ static ImU32 token_color(std::string_view line, const std::vector<Token>& tokens
         return theme_token_color(token.kind);
     }
     const ThemeColors& colors = theme_colors();
-    bool is_member = i > 0 && (line[(size_t)tokens[i - 1].start] == '.' ||
-        (tokens[i - 1].len == 2 && line[(size_t)tokens[i - 1].start] == '-'));
+    bool is_member =
+        i > 0 && (line[(size_t)tokens[i - 1].start] == '.' ||
+                  (tokens[i - 1].len == 2 && line[(size_t)tokens[i - 1].start] == '-'));
     bool is_call = i + 1 < tokens.size() && line[(size_t)tokens[i + 1].start] == '(';
-    const std::vector<SymbolRef>* refs = is_member
-        ? nullptr
-        : symbol_index_find(index, line.substr((size_t)token.start, (size_t)token.len));
+    const std::vector<SymbolRef>* refs =
+        is_member ? nullptr
+                  : symbol_index_find(index, line.substr((size_t)token.start, (size_t)token.len));
     if (refs != nullptr)
     {
         SymbolKind kind = symbol_index_symbol(index, refs->front()).kind;
@@ -1686,9 +1692,9 @@ static int char_columns(std::string_view text, int byte, int len, int column)
     }
     int code = decode(text, byte, len);
     bool is_wide = (code >= 0x1100 && code <= 0x115F) || (code >= 0x2E80 && code <= 0xA4CF) ||
-        (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0xF900 && code <= 0xFAFF) ||
-        (code >= 0xFE30 && code <= 0xFE6F) || (code >= 0xFF00 && code <= 0xFF60) ||
-        (code >= 0xFFE0 && code <= 0xFFE6) || code >= 0x1F300;
+                   (code >= 0xAC00 && code <= 0xD7A3) || (code >= 0xF900 && code <= 0xFAFF) ||
+                   (code >= 0xFE30 && code <= 0xFE6F) || (code >= 0xFF00 && code <= 0xFF60) ||
+                   (code >= 0xFFE0 && code <= 0xFFE6) || code >= 0x1F300;
     return is_wide ? 2 : 1;
 }
 
@@ -1731,7 +1737,7 @@ static int next_offset(const Document& document, int offset)
     int size = text_buffer_size(document.buffer);
     offset = std::min(offset + 1, size);
     while (offset < size &&
-        ((unsigned char)text_buffer_at(document.buffer, offset) & 0xC0) == 0x80)
+           ((unsigned char)text_buffer_at(document.buffer, offset) & 0xC0) == 0x80)
     {
         offset++;
     }
@@ -1782,7 +1788,7 @@ static int word_boundary(const Document& document, int offset, int direction)
     {
         int wanted = char_class(text_buffer_at(buffer, offset));
         while (offset < size && wanted != 0 &&
-            char_class(text_buffer_at(buffer, offset)) == wanted)
+               char_class(text_buffer_at(buffer, offset)) == wanted)
         {
             offset++;
         }

@@ -64,7 +64,7 @@ static void write_line(const char* level, const char* format, va_list args)
     AcquireSRWLockExclusive(&log_lock);
     FILE* out = log_file != nullptr ? log_file : stderr;
     fprintf(out, "%02d:%02d:%02d.%03d %s: ", time.wHour, time.wMinute, time.wSecond,
-        time.wMilliseconds, level);
+            time.wMilliseconds, level);
     vfprintf(out, format, args);
     fprintf(out, "\n");
     fflush(out);

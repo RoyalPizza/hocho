@@ -51,12 +51,15 @@ bool build_process_start(const std::string& command, const std::string& director
     }
     SetHandleInformation(build.pipe, HANDLE_FLAG_INHERIT, 0);
     HANDLE null_input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE,
-        &inherited, OPEN_EXISTING, 0, nullptr);
+                                    &inherited, OPEN_EXISTING, 0, nullptr);
 
     build.job = CreateJobObjectW(nullptr, nullptr);
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits = {};
     limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     SetInformationJobObject(build.job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+
+    // Where this is set, cmd doesn't look for build.bat in the project's own folder
+    SetEnvironmentVariableW(L"NoDefaultCurrentDirectoryInExePath", nullptr);
 
     // /s with quotes around everything: cmd takes the command exactly as written
     std::wstring line = files_to_wide("cmd.exe /d /s /c \"" + command + "\"");
@@ -68,8 +71,8 @@ bool build_process_start(const std::string& command, const std::string& director
     startup.hStdError = write_end;
     PROCESS_INFORMATION process = {};
     BOOL is_started = CreateProcessW(nullptr, line.data(), nullptr, nullptr, TRUE,
-        CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr, files_to_wide(directory).c_str(), &startup,
-        &process);
+                                     CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr,
+                                     files_to_wide(directory).c_str(), &startup, &process);
     DWORD error = GetLastError();
     CloseHandle(write_end);
     if (null_input != INVALID_HANDLE_VALUE)
@@ -206,8 +209,8 @@ static DWORD WINAPI wait_for_end(void*)
 static std::string to_utf8(const std::string& line)
 {
     int len = (int)line.size();
-    bool is_utf8 = len == 0 ||
-        MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, line.data(), len, nullptr, 0) > 0;
+    bool is_utf8 = len == 0 || MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, line.data(), len,
+                                                   nullptr, 0) > 0;
     if (is_utf8)
     {
         return line;

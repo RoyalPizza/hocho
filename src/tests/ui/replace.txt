@@ -12,6 +12,6 @@ settle
 expect status Replaced 4
 key escape
 wait 5
-expect text     for (int i = 0; i < MAX_team_members; i++)
+expect text         player_hurt(team_members[i], 10 * i);
 key ctrl+z
 expect modified no

@@ -32,11 +32,11 @@ struct CodeView
 {
     int document_id = 0;
     int cursor = 0;
-    int anchor = 0; // the other end of the selection; equal to cursor when there is none
+    int anchor = 0;     // the other end of the selection; equal to cursor when there is none
     ImS64 scroll_y = 0; // in pixels
     float scroll_x = 0.0f;
-    int wanted_column = -1; // kept while moving up and down past short lines
-    size_t changes_seen = 0; // of buffer.changes, when moving along with other views' edits
+    int wanted_column = -1;        // kept while moving up and down past short lines
+    size_t changes_seen = 0;       // of buffer.changes, when moving along with other views' edits
     bool is_reveal_wanted = false; // scroll to the cursor in the next frame
     bool is_reveal_centered = false;
     bool is_focus_wanted = false;
@@ -93,7 +93,7 @@ void code_view_select_all(CodeView& view, const Document& document);
 
 // Replace part of the text, with the cursor after it.
 void code_view_replace(CodeView& view, Document& document, int start, int end,
-    std::string_view text);
+                       std::string_view text);
 
 // The column of an offset as people count it: tabs and wide letters take more than one.
 int code_view_column(const Document& document, int offset);

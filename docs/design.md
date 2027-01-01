@@ -24,7 +24,7 @@ build script. It understands the code with a parser of its own, built for editin
 
 ## Proposed
 
-Picked by default, not yet confirmed by the owner:
+Picked by default and built that way; the owner hasn't judged them yet:
 
 - Colours are the Matsuri theme, but with Segoe UI instead of its textbook font.
 - The project file is TOML, parsed with tomlc17 as in Surume.
@@ -46,6 +46,7 @@ Picked by default, not yet confirmed by the owner:
 | Ctrl+M, A | Unfold all |
 | Ctrl+click | Go to definition |
 | Alt+Left | Go back |
+| Ctrl+Space | Show suggestions |
 
 Plus the standard editing keys: undo, redo, cut, copy, paste, select all, and moving by word, line
 and page.
@@ -122,7 +123,8 @@ What makes C++ hard, and what we do:
 | `a * b;` can be a multiplication or a declaration | Guess from the code around it and the index |
 | Overloads | List them all, best match first |
 | Templates | Know their names and members. Don't work out what they produce |
-| `auto` | Later, and only simple cases |
+| `auto` | Follow the initializer, when it is a simple expression |
+| The standard library isn't in the project | A short built-in list of members for the common containers |
 
 Testing: a command-line program runs the parser over real code (Dear ImGui and the owner's own
 projects), to check what it finds and how fast. Broken and cut-off input must never crash it.
@@ -149,17 +151,21 @@ Every feature is weighed against these. Measured in a release build:
 | Module | Job |
 | --- | --- |
 | `main` | Window, Direct3D, main loop |
+| `app` | What is open, and every action |
+| `gui` | Menu bar, tabs, splits, panels |
+| `code_view` | Draws a document; cursor, selection, scrolling, suggestions |
+| `document` | An open file: its text, colouring state, folds and errors |
 | `text_buffer` | A file's text, edits, undo |
-| `code_view` | Draws a buffer; cursor, selection, scrolling, folding |
 | `lexer` | Text to tokens |
 | `parser` | Tokens to declarations and scopes |
-| `project` | Project file, list of files |
-| `search` | Go to file, find in files |
 | `symbol_index` | Every declaration in the project, by name |
 | `resolver` | What a name means at the cursor |
-| `build` | Runs commands, collects output |
-| `gui` | Menu bar, tabs, splits, panels |
-| `settings`, `theme`, `log` | As in the other apps |
+| `project` | Project file |
+| `search` | Go to file, find |
+| `jobs` | Background threads: listing, parsing, searching |
+| `build_process`, `build_output` | Runs commands; reads errors from what they print |
+| `driver` | Plays test scripts against the window |
+| `files`, `dialogs`, `settings`, `theme`, `log` | As in the other apps |
 
 `text_buffer`, `lexer`, `parser`, `symbol_index`, `resolver`, `project` and `search` don't include
 ImGui, so tests run without a window.

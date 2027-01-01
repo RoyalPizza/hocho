@@ -36,7 +36,7 @@ void settings_load(Settings& settings, const std::string& directory)
     theme_from_key(read_string(table, "theme"), settings.theme);
     settings.font = read_string(table, "font");
     settings.font_size = std::clamp(read_number(table, "font_size", settings.font_size),
-        MIN_FONT_SIZE, MAX_FONT_SIZE);
+                                    MIN_FONT_SIZE, MAX_FONT_SIZE);
     settings.tree_width = read_number(table, "tree_width", settings.tree_width);
     settings.panel_height = read_number(table, "panel_height", settings.panel_height);
     toml_datum_t tree = toml_get(table, "show_files");
@@ -67,8 +67,8 @@ bool settings_save(const Settings& settings, const std::string& directory)
 {
     char numbers[160];
     snprintf(numbers, sizeof(numbers),
-        "font_size = %.1f\ntree_width = %.1f\npanel_height = %.1f\n", settings.font_size,
-        settings.tree_width, settings.panel_height);
+             "font_size = %.1f\ntree_width = %.1f\npanel_height = %.1f\n", settings.font_size,
+             settings.tree_width, settings.panel_height);
     std::string text = "theme = " + quote(theme_key(settings.theme)) + "\n";
     text += "font = " + quote(settings.font) + "\n";
     text += numbers;
@@ -76,8 +76,8 @@ bool settings_save(const Settings& settings, const std::string& directory)
     for (size_t i = 0; i < settings.projects.size() && i < MAX_PROJECTS; i++)
     {
         const RecentProject& project = settings.projects[i];
-        text += "\n[[project]]\npath = " + quote(project.path) + "\ncommand = " +
-            quote(project.command) + "\nfiles = [";
+        text += "\n[[project]]\npath = " + quote(project.path) +
+                "\ncommand = " + quote(project.command) + "\nfiles = [";
         for (const std::string& file : project.files)
         {
             text += "\n    " + quote(file) + ",";
@@ -110,7 +110,7 @@ static std::string read_string(toml_datum_t table, const char* key)
 static float read_number(toml_datum_t table, const char* key, float fallback)
 {
     toml_datum_t value = toml_get(table, key);
-    return value.type == TOML_FP64 ? (float)value.u.fp64
-        : value.type == TOML_INT64 ? (float)value.u.int64
-                                   : fallback;
+    return value.type == TOML_FP64    ? (float)value.u.fp64
+           : value.type == TOML_INT64 ? (float)value.u.int64
+                                      : fallback;
 }

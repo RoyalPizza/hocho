@@ -17,9 +17,9 @@ struct OutputLine
 {
     std::string text;
     OutputKind kind = OutputKind::PLAIN;
-    std::string path; // as printed; empty if the line names no place
-    int line = -1;    // from 0
-    int column = -1;  // from 0, or -1
+    std::string path;    // as printed; empty if the line names no place
+    int line = -1;       // from 0
+    int column = -1;     // from 0, or -1
     std::string message; // what comes after the place
 };
 

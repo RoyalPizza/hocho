@@ -29,7 +29,7 @@ bool dialogs_open_file(const std::string& directory, std::string& path)
 {
     IFileDialog* dialog = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(&dialog));
+                                  IID_PPV_ARGS(&dialog));
     if (FAILED(hr))
     {
         log_error("open dialog: 0x%08lX", (unsigned long)hr);
@@ -45,7 +45,7 @@ bool dialogs_new_file(const std::string& directory, bool is_project, std::string
 {
     IFileDialog* dialog = nullptr;
     HRESULT hr = CoCreateInstance(CLSID_FileSaveDialog, nullptr, CLSCTX_INPROC_SERVER,
-        IID_PPV_ARGS(&dialog));
+                                  IID_PPV_ARGS(&dialog));
     if (FAILED(hr))
     {
         log_error("save dialog: 0x%08lX", (unsigned long)hr);
@@ -70,8 +70,9 @@ static bool show(IFileDialog* dialog, const std::string& directory, std::string&
         dialog->SetOptions(options | FOS_FORCEFILESYSTEM);
     }
     IShellItem* folder = nullptr;
-    if (!directory.empty() && SUCCEEDED(SHCreateItemFromParsingName(
-            files_to_wide(directory).c_str(), nullptr, IID_PPV_ARGS(&folder))))
+    if (!directory.empty() &&
+        SUCCEEDED(SHCreateItemFromParsingName(files_to_wide(directory).c_str(), nullptr,
+                                              IID_PPV_ARGS(&folder))))
     {
         dialog->SetFolder(folder);
         folder->Release();

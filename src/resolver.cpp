@@ -7,10 +7,10 @@
 #include <array>
 #include <unordered_map>
 
-constexpr int MAX_DEPTH = 8;           // typedefs, base classes and initializers followed
+constexpr int MAX_DEPTH = 8; // typedefs, base classes and initializers followed
 constexpr int MAX_SUGGESTIONS = 200;
 constexpr int MAX_SIGNATURES = 6;
-constexpr int MAX_CONTEXT = 20000;     // bytes read before the cursor outside functions
+constexpr int MAX_CONTEXT = 20000; // bytes read before the cursor outside functions
 constexpr int SCORE_LOCAL = 400;
 constexpr int SCORE_MEMBER = 300;
 constexpr int SCORE_SAME_FILE = 200;
@@ -19,11 +19,13 @@ constexpr int SCORE_KEYWORD = 150;
 constexpr int SCORE_SAME_CASE = 50;
 constexpr int MIN_KEYWORD_PREFIX = 2;
 
-constexpr std::array SUGGESTED_KEYWORDS = { "auto", "bool", "break", "case", "char", "class",
-    "const", "constexpr", "continue", "default", "delete", "double", "else", "enum", "extern",
-    "false", "float", "for", "if", "inline", "int", "long", "namespace", "nullptr", "return",
-    "short", "sizeof", "static", "struct", "switch", "template", "true", "typedef", "union",
-    "unsigned", "using", "void", "while" };
+constexpr std::array SUGGESTED_KEYWORDS = {
+    "auto",     "bool",    "break",    "case",   "char",   "class",  "const",     "constexpr",
+    "continue", "default", "delete",   "double", "else",   "enum",   "extern",    "false",
+    "float",    "for",     "if",       "inline", "int",    "long",   "namespace", "nullptr",
+    "return",   "short",   "sizeof",   "static", "struct", "switch", "template",  "true",
+    "typedef",  "union",   "unsigned", "using",  "void",   "while"
+};
 
 // The standard library isn't in the project, so the types used most are listed here.
 struct StandardMember
@@ -102,27 +104,28 @@ static void read_scope(const CodeContext& context, Scope& scope);
 static void lex(std::string_view text, std::vector<CodeToken>& tokens);
 static bool is_in_text(const Scope& scope);
 static TypeRef expression_type(const Scope& scope, const std::vector<CodeToken>& tokens, int begin,
-    int end, int depth);
+                               int end, int depth);
 static TypeRef name_type(const Scope& scope, std::string_view name, bool is_call, int depth);
 static TypeRef member_type(const Scope& scope, const TypeRef& owner, std::string_view name,
-    int depth);
+                           int depth);
 static TypeRef follow_typedefs(const Scope& scope, TypeRef type);
 static void find_members(const Scope& scope, const std::string& type, std::string_view name,
-    std::vector<SymbolRef>& members, int depth);
+                         std::vector<SymbolRef>& members, int depth);
 static int match_back(const std::vector<CodeToken>& tokens, int begin, int close);
 static int chain_start(const std::vector<CodeToken>& tokens, int begin, int last);
 static bool has_type(const char* types, std::string_view type);
 static bool starts_with(std::string_view text, std::string_view prefix, bool& is_same_case);
 static void add_suggestion(std::vector<Suggestion>& suggestions, std::string_view text,
-    std::string_view signature, SymbolKind kind, int score, std::string_view prefix);
+                           std::string_view signature, SymbolKind kind, int score,
+                           std::string_view prefix);
 static void sort_suggestions(std::vector<Suggestion>& suggestions);
 static bool is_better(const Suggestion& a, const Suggestion& b);
 static void find_targets(const Scope& scope, int last, std::vector<SymbolRef>& targets,
-    const Local*& local);
+                         const Local*& local);
 static Place to_place(const SymbolIndex& index, SymbolRef ref);
 
 void resolver_complete(const CodeContext& context, std::vector<Suggestion>& suggestions,
-    int& replace_start)
+                       int& replace_start)
 {
     suggestions.clear();
     replace_start = (int)context.text.size();
@@ -138,10 +141,10 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
     int last = (int)tokens.size() - 1;
     std::string_view prefix;
     const CodeToken& typed = tokens[last];
-    bool is_touching = scope.start + typed.start + (int)typed.text.size() ==
-        (int)context.text.size();
+    bool is_touching =
+        scope.start + typed.start + (int)typed.text.size() == (int)context.text.size();
     bool is_word = typed.kind == TokenKind::IDENTIFIER || typed.kind == TokenKind::KEYWORD ||
-        typed.kind == TokenKind::TYPE_KEYWORD;
+                   typed.kind == TokenKind::TYPE_KEYWORD;
     if (is_touching && is_word)
     {
         prefix = typed.text;
@@ -171,7 +174,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
             if (name[0] != '~' && name.substr(0, 8) != "operator")
             {
                 add_suggestion(suggestions, name, symbol_index_text(index, ref, symbol.signature),
-                    symbol.kind, SCORE_MEMBER, prefix);
+                               symbol.kind, SCORE_MEMBER, prefix);
             }
         }
         for (const StandardMember& member : STANDARD_MEMBERS)
@@ -179,7 +182,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
             if (members.empty() && before != "::" && has_type(member.types, type.name))
             {
                 add_suggestion(suggestions, member.name, member.signature, SymbolKind::FUNCTION,
-                    SCORE_MEMBER, prefix);
+                               SCORE_MEMBER, prefix);
             }
         }
         if (type.name.empty() && !prefix.empty() && before != "::")
@@ -194,8 +197,8 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
                 if (symbol.kind == SymbolKind::MEMBER)
                 {
                     add_suggestion(suggestions, index.names[id].text,
-                        symbol_index_text(index, ref, symbol.signature), symbol.kind,
-                        SCORE_PROJECT, prefix);
+                                   symbol_index_text(index, ref, symbol.signature), symbol.kind,
+                                   SCORE_PROJECT, prefix);
                 }
             }
         }
@@ -205,7 +208,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
 
     // After a type comes a new name, which nothing here can know
     bool is_new_name = last >= 0 && (tokens[last].kind == TokenKind::IDENTIFIER ||
-        tokens[last].kind == TokenKind::TYPE_KEYWORD);
+                                     tokens[last].kind == TokenKind::TYPE_KEYWORD);
     if (prefix.empty() || is_new_name)
     {
         return;
@@ -215,7 +218,7 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
     {
         const Local& local = scope.locals[i];
         add_suggestion(suggestions, local.name, local.signature, SymbolKind::VARIABLE, SCORE_LOCAL,
-            prefix);
+                       prefix);
     }
     if (!scope.owner.empty())
     {
@@ -225,8 +228,8 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         {
             const Symbol& symbol = symbol_index_symbol(index, ref);
             add_suggestion(suggestions, symbol_index_text(index, ref, symbol.name),
-                symbol_index_text(index, ref, symbol.signature), symbol.kind, SCORE_MEMBER,
-                prefix);
+                           symbol_index_text(index, ref, symbol.signature), symbol.kind,
+                           SCORE_MEMBER, prefix);
         }
     }
 
@@ -242,9 +245,10 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         {
             SymbolKind kind = symbol_index_symbol(index, ref).kind;
             bool is_method = kind == SymbolKind::FUNCTION &&
-                symbol_index_symbol(index, ref).container.len > 0 &&
-                symbol_index_symbol(index, ref).parent >= 0;
-            if (kind != SymbolKind::MEMBER && !is_method && (best.file < 0 || ref.file == own_file))
+                             symbol_index_symbol(index, ref).container.len > 0 &&
+                             symbol_index_symbol(index, ref).parent >= 0;
+            if (kind != SymbolKind::MEMBER && !is_method &&
+                (best.file < 0 || ref.file == own_file))
             {
                 best = ref;
             }
@@ -253,8 +257,8 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         {
             const Symbol& symbol = symbol_index_symbol(index, best);
             add_suggestion(suggestions, name.text,
-                symbol_index_text(index, best, symbol.signature), symbol.kind,
-                best.file == own_file ? SCORE_SAME_FILE : SCORE_PROJECT, prefix);
+                           symbol_index_text(index, best, symbol.signature), symbol.kind,
+                           best.file == own_file ? SCORE_SAME_FILE : SCORE_PROJECT, prefix);
         }
     }
     if ((int)prefix.size() >= MIN_KEYWORD_PREFIX)
@@ -318,8 +322,8 @@ void resolver_definitions(const CodeContext& context, int line, std::vector<Plac
             continue;
         }
         bool is_wanted = is_at_definition ? !symbol.is_definition
-            : has_own ? ref.file == own_file && symbol.is_definition
-                      : symbol.is_definition || !has_definition;
+                         : has_own        ? ref.file == own_file && symbol.is_definition
+                                          : symbol.is_definition || !has_definition;
         if (is_wanted)
         {
             places.push_back(to_place(index, ref));
@@ -386,8 +390,8 @@ bool resolver_call(const CodeContext& context, std::vector<std::string>& signatu
             continue;
         }
         std::string signature(symbol_index_text(*context.index, ref, symbol.signature));
-        bool is_known = std::find(signatures.begin(), signatures.end(), signature) !=
-            signatures.end();
+        bool is_known =
+            std::find(signatures.begin(), signatures.end(), signature) != signatures.end();
         if (!is_known && (int)signatures.size() < MAX_SIGNATURES)
         {
             signatures.push_back(signature);
@@ -483,7 +487,7 @@ static void lex(std::string_view text, std::vector<CodeToken>& tokens)
             if (token.kind != TokenKind::COMMENT || is_last)
             {
                 tokens.push_back({ line.substr((size_t)token.start, (size_t)token.len),
-                    (int)position + token.start, token.kind });
+                                   (int)position + token.start, token.kind });
             }
         }
         position = end + 1;
@@ -507,13 +511,13 @@ static bool is_in_text(const Scope& scope)
     {
         case TokenKind::COMMENT:
             return last.text.substr(0, 2) == "//" || last.text.size() < 4 ||
-                last.text.substr(last.text.size() - 2) != "*/";
+                   last.text.substr(last.text.size() - 2) != "*/";
         case TokenKind::STRING:
         case TokenKind::CHARACTER:
         {
             size_t quote = last.text.find_first_of("\"'<");
             return quote == std::string_view::npos || quote + 1 >= last.text.size() ||
-                last.text.find_last_of("\"'>") != last.text.size() - 1;
+                   last.text.find_last_of("\"'>") != last.text.size() - 1;
         }
         case TokenKind::DIRECTIVE:
             return true;
@@ -534,7 +538,7 @@ static bool is_in_text(const Scope& scope)
 // The type of the expression that ends just before end, as in a.b[2]->c(). Anything before it,
 // like x + in x + a.b, is left alone. Empty if it can't be told.
 static TypeRef expression_type(const Scope& scope, const std::vector<CodeToken>& tokens, int begin,
-    int end, int depth)
+                               int end, int depth)
 {
     if (depth > MAX_DEPTH || end <= begin)
     {
@@ -552,9 +556,10 @@ static TypeRef expression_type(const Scope& scope, const std::vector<CodeToken>&
         {
             return {};
         }
-        bool is_after_name = open > begin && (tokens[open - 1].kind == TokenKind::IDENTIFIER ||
-            tokens[open - 1].text == "]" || tokens[open - 1].text == ")" ||
-            tokens[open - 1].text == ">");
+        bool is_after_name =
+            open > begin &&
+            (tokens[open - 1].kind == TokenKind::IDENTIFIER || tokens[open - 1].text == "]" ||
+             tokens[open - 1].text == ")" || tokens[open - 1].text == ">");
         if (tokens[i].text == ")" && !is_after_name)
         {
             // (expression) or ((Type*)expression)
@@ -615,8 +620,8 @@ static TypeRef expression_type(const Scope& scope, const std::vector<CodeToken>&
 
     std::string_view name = tokens[i].text;
     TypeRef type;
-    bool has_owner = i - 1 > begin &&
-        (tokens[i - 1].text == "." || tokens[i - 1].text == "->" || tokens[i - 1].text == "::");
+    bool has_owner = i - 1 > begin && (tokens[i - 1].text == "." || tokens[i - 1].text == "->" ||
+                                       tokens[i - 1].text == "::");
     if (name == "this")
     {
         return { scope.owner, "" };
@@ -627,8 +632,8 @@ static TypeRef expression_type(const Scope& scope, const std::vector<CodeToken>&
     }
     if (has_owner)
     {
-        TypeRef owner = follow_typedefs(scope,
-            expression_type(scope, tokens, begin, i - 1, depth + 1));
+        TypeRef owner =
+            follow_typedefs(scope, expression_type(scope, tokens, begin, i - 1, depth + 1));
         if (tokens[i - 1].text == "->" && has_type("unique_ptr shared_ptr", owner.name))
         {
             owner = { owner.element, "" };
@@ -712,9 +717,9 @@ static TypeRef name_type(const Scope& scope, std::string_view name, bool is_call
     {
         const Symbol& symbol = symbol_index_symbol(index, ref);
         bool is_value = symbol.kind == SymbolKind::VARIABLE ||
-            (symbol.kind == SymbolKind::FUNCTION && is_call);
+                        (symbol.kind == SymbolKind::FUNCTION && is_call);
         bool is_type = symbol.kind == SymbolKind::STRUCT || symbol.kind == SymbolKind::ENUM ||
-            symbol.kind == SymbolKind::NAMESPACE || symbol.kind == SymbolKind::TYPEDEF;
+                       symbol.kind == SymbolKind::NAMESPACE || symbol.kind == SymbolKind::TYPEDEF;
         if (!is_value && !is_type)
         {
             continue;
@@ -726,14 +731,14 @@ static TypeRef name_type(const Scope& scope, std::string_view name, bool is_call
         else if (is_value && (best.name.empty() || ref.file == own_file))
         {
             best = { std::string(symbol_index_text(index, ref, symbol.type)),
-                std::string(symbol_index_text(index, ref, symbol.element)) };
+                     std::string(symbol_index_text(index, ref, symbol.element)) };
         }
     }
     return best;
 }
 
 static TypeRef member_type(const Scope& scope, const TypeRef& owner, std::string_view name,
-    int depth)
+                           int depth)
 {
     if (owner.name.empty())
     {
@@ -753,7 +758,7 @@ static TypeRef member_type(const Scope& scope, const TypeRef& owner, std::string
         if (symbol.type.len > 0)
         {
             return { std::string(symbol_index_text(index, ref, symbol.type)),
-                std::string(symbol_index_text(index, ref, symbol.element)) };
+                     std::string(symbol_index_text(index, ref, symbol.element)) };
         }
     }
     for (const StandardMember& member : STANDARD_MEMBERS)
@@ -792,7 +797,7 @@ static TypeRef follow_typedefs(const Scope& scope, TypeRef type)
             if (symbol.kind == SymbolKind::TYPEDEF)
             {
                 next = { std::string(symbol_index_text(index, ref, symbol.type)),
-                    std::string(symbol_index_text(index, ref, symbol.element)) };
+                         std::string(symbol_index_text(index, ref, symbol.element)) };
             }
         }
         if (next.name.empty() || next.name == type.name)
@@ -806,12 +811,11 @@ static TypeRef follow_typedefs(const Scope& scope, TypeRef type)
 
 // What is declared inside a struct, enum or namespace: everything, or only one name.
 static void find_members(const Scope& scope, const std::string& type, std::string_view name,
-    std::vector<SymbolRef>& members, int depth)
+                         std::vector<SymbolRef>& members, int depth)
 {
     const SymbolIndex& index = *scope.context->index;
-    const std::vector<SymbolRef>* refs = type.empty() || depth > MAX_DEPTH
-        ? nullptr
-        : symbol_index_find(index, type);
+    const std::vector<SymbolRef>* refs =
+        type.empty() || depth > MAX_DEPTH ? nullptr : symbol_index_find(index, type);
     if (refs == nullptr)
     {
         return;
@@ -928,7 +932,8 @@ static bool starts_with(std::string_view text, std::string_view prefix, bool& is
 }
 
 static void add_suggestion(std::vector<Suggestion>& suggestions, std::string_view text,
-    std::string_view signature, SymbolKind kind, int score, std::string_view prefix)
+                           std::string_view signature, SymbolKind kind, int score,
+                           std::string_view prefix)
 {
     bool is_same_case = false;
     if (!starts_with(text, prefix, is_same_case))
@@ -980,7 +985,7 @@ static bool is_better(const Suggestion& a, const Suggestion& b)
 
 // What the name at tokens[last] can refer to: a local, or symbols from the index.
 static void find_targets(const Scope& scope, int last, std::vector<SymbolRef>& targets,
-    const Local*& local)
+                         const Local*& local)
 {
     const SymbolIndex& index = *scope.context->index;
     std::string_view name = scope.tokens[last].text;
@@ -988,10 +993,9 @@ static void find_targets(const Scope& scope, int last, std::vector<SymbolRef>& t
     std::string owner;
     if (separator > 0)
     {
-        TypeRef type = follow_typedefs(scope,
-            expression_type(scope, scope.tokens, 0, separator, 0));
-        if (scope.tokens[separator].text == "->" &&
-            has_type("unique_ptr shared_ptr", type.name))
+        TypeRef type =
+            follow_typedefs(scope, expression_type(scope, scope.tokens, 0, separator, 0));
+        if (scope.tokens[separator].text == "->" && has_type("unique_ptr shared_ptr", type.name))
         {
             type = follow_typedefs(scope, TypeRef{ type.element, "" });
         }

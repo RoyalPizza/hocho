@@ -23,7 +23,7 @@ struct TextChange
     int position = 0;
     int removed = 0;
     int inserted = 0;
-    int line = 0;          // the line position is on
+    int line = 0; // the line position is on
     int lines_removed = 0;
     int lines_added = 0;
     bool is_at_line_start = false;
@@ -75,7 +75,7 @@ std::string_view text_buffer_line(const TextBuffer& buffer, int line, std::strin
 // Replace [start, end) with text. Every edit goes through here. With is_typing, it joins the
 // previous edit when it continues it, so undo takes back a word, not a letter.
 void text_buffer_replace(TextBuffer& buffer, int start, int end, std::string_view text,
-    bool is_typing = false);
+                         bool is_typing = false);
 
 // Edits between these two are undone together.
 void text_buffer_begin_group(TextBuffer& buffer);

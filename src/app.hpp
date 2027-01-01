@@ -29,9 +29,9 @@ enum class RequestKind
     NEW_PROJECT,
     SAVE,
     SAVE_ALL,
-    CLOSE_VIEW,     // pane, view
-    SPLIT,          // show the active file a second time, beside it
-    BUILD,          // run the current command, or command number view
+    CLOSE_VIEW, // pane, view
+    SPLIT,      // show the active file a second time, beside it
+    BUILD,      // run the current command, or command number view
     STOP_BUILD,
     SEARCH_PROJECT,
     GO_TO_DEFINITION, // offset in the active view
@@ -99,7 +99,8 @@ struct ProjectSearch
     std::vector<SearchFile> files;
     std::vector<SearchRow> rows;
     int hit_count = 0;
-    int pending = 0; // jobs still out
+    int pending = 0;         // jobs still out
+    double start_time = 0.0; // ms
 };
 
 enum class PanelTab
@@ -142,7 +143,7 @@ struct Picker
     bool is_new = false; // opened this frame
     PickerKind kind = PickerKind::FILES;
     std::array<char, TEXT_FIELD_SIZE> typed = {};
-    std::string matched; // what typed was when items was made
+    std::string matched;    // what typed was when items was made
     std::vector<int> items; // numbers into files or places
     std::vector<Place> places;
     int selected = 0;
@@ -162,6 +163,7 @@ struct AppState
     Settings settings;
     Project project;
     int project_generation = 0;
+    double project_start = 0.0; // ms, of reading it; 0 once that is done
     int current_command = 0;
     std::vector<FileEntry> files; // of the project, by path
     std::vector<TreeNode> tree;

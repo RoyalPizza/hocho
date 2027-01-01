@@ -34,8 +34,8 @@ bool document_load(Document& document, const std::string& path, std::string& err
         error = "Can't open " + path;
         return false;
     }
-    bool is_utf16 = content.size() >= 2 &&
-        (content.compare(0, 2, "\xFF\xFE") == 0 || content.compare(0, 2, "\xFE\xFF") == 0);
+    bool is_utf16 = content.size() >= 2 && (content.compare(0, 2, "\xFF\xFE") == 0 ||
+                                            content.compare(0, 2, "\xFE\xFF") == 0);
     if (is_utf16)
     {
         error = files_name(path) + " is UTF-16. Hocho only edits UTF-8 files.";
@@ -47,8 +47,8 @@ bool document_load(Document& document, const std::string& path, std::string& err
     document.write_time = write_time;
     std::string extension = files_extension(path);
     document.is_code = extension == "c" || extension == "cpp" || extension == "cc" ||
-        extension == "cxx" || extension == "h" || extension == "hpp" || extension == "hh" ||
-        extension == "hxx" || extension == "inl";
+                       extension == "cxx" || extension == "h" || extension == "hpp" ||
+                       extension == "hh" || extension == "hxx" || extension == "inl";
     text_buffer_load(document.buffer, content);
     document.line_states.assign((size_t)text_buffer_line_count(document.buffer), LexState{});
     document.valid_states = 1;
@@ -83,7 +83,7 @@ bool document_reload(Document& document)
         tail++;
     }
     text_buffer_replace(document.buffer, (int)start, (int)(old.size() - tail),
-        std::string_view(text).substr(start, text.size() - tail - start));
+                        std::string_view(text).substr(start, text.size() - tail - start));
     document.buffer.is_crlf = fresh.is_crlf;
     document.buffer.has_bom = fresh.has_bom;
     text_buffer_mark_saved(document.buffer);
@@ -119,7 +119,8 @@ void document_update(Document& document)
         }
         else if (added < 0)
         {
-            states.erase(states.begin() + change.line + 1, states.begin() + change.line + 1 - added);
+            states.erase(states.begin() + change.line + 1,
+                         states.begin() + change.line + 1 - added);
         }
         if (change.line + 1 < document.valid_states)
         {
@@ -147,7 +148,7 @@ void document_update(Document& document)
             int last = change.line + change.lines_removed;
             bool is_edited = diagnostic.line >= change.line && diagnostic.line <= last;
             bool is_pushed_down = change.is_at_line_start && change.lines_added > 0 &&
-                change.removed == 0 && diagnostic.line == change.line;
+                                  change.removed == 0 && diagnostic.line == change.line;
             if (is_edited && !is_pushed_down)
             {
                 continue;
@@ -173,7 +174,7 @@ void document_update(Document& document)
             const TextChange& change = document.buffer.changes[i];
             first = std::min(first, change.line);
             last = std::max(last + change.lines_added - change.lines_removed,
-                change.line + change.lines_added);
+                            change.line + change.lines_added);
         }
         relex(document, std::min(first, count - 1), std::clamp(last, 0, count - 1));
     }
@@ -187,9 +188,9 @@ LexState document_line_state(Document& document, int line)
     {
         int before = document.valid_states - 1;
         tokens.clear();
-        document.line_states[(size_t)before + 1] = lexer_line(
-            text_buffer_line(document.buffer, before, scratch),
-            document.line_states[(size_t)before], tokens);
+        document.line_states[(size_t)before + 1] =
+            lexer_line(text_buffer_line(document.buffer, before, scratch),
+                       document.line_states[(size_t)before], tokens);
         document.valid_states++;
     }
     return document.line_states[(size_t)line];
@@ -208,7 +209,7 @@ void document_set_symbols(Document& document, const FileSymbols& symbols, int ve
     for (const Symbol& symbol : symbols.symbols)
     {
         bool can_fold = symbol.kind == SymbolKind::FUNCTION || symbol.kind == SymbolKind::STRUCT ||
-            symbol.kind == SymbolKind::ENUM;
+                        symbol.kind == SymbolKind::ENUM;
         if (can_fold && symbol.last_line > symbol.line)
         {
             folds.push_back({ symbol.line, symbol.last_line, false });
@@ -289,7 +290,7 @@ static void relex(Document& document, int line, int last_changed)
     {
         tokens.clear();
         LexState state = lexer_line(text_buffer_line(document.buffer, i, scratch),
-            document.line_states[(size_t)i], tokens);
+                                    document.line_states[(size_t)i], tokens);
         bool is_known = i + 1 < document.valid_states;
         bool is_same = is_known && document.line_states[(size_t)i + 1].value == state.value;
         document.line_states[(size_t)i + 1] = state;

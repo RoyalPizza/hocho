@@ -64,7 +64,7 @@ void app_init(AppState& state, const std::string& path)
         state.requests.push_back(request);
     }
     else if (!state.settings.projects.empty() &&
-        files_write_time(state.settings.projects[0].path) != 0)
+             files_write_time(state.settings.projects[0].path) != 0)
     {
         open_project(state, state.settings.projects[0].path);
     }
@@ -121,6 +121,12 @@ void app_update(AppState& state)
         document_update(*document);
     }
     request_parses(state);
+    if (state.project_start > 0.0 && !state.files.empty() && jobs_pending() == 0)
+    {
+        log_info("read %d files, %d symbols, in %.0f ms", (int)state.files.size(),
+                 state.index.symbol_count, now_ms() - state.project_start);
+        state.project_start = 0.0;
+    }
     update_build(state);
 }
 
@@ -272,7 +278,8 @@ int app_next_modified(const AppState& state, int start)
 std::string app_short_path(const AppState& state, const std::string& path)
 {
     const std::string& directory = state.project.directory;
-    bool is_inside = !directory.empty() && path.size() > directory.size() + 1 &&
+    bool is_inside =
+        !directory.empty() && path.size() > directory.size() + 1 &&
         files_key(path.substr(0, directory.size() + 1)) == files_key(directory + "\\");
     return is_inside ? path.substr(directory.size() + 1) : path;
 }
@@ -312,8 +319,8 @@ static void open_project(AppState& state, const std::string& path)
 
     bool is_same = files_key(path) == files_key(state.project.path);
     std::string command = is_same && state.current_command < (int)state.project.commands.size()
-        ? state.project.commands[(size_t)state.current_command].name
-        : "";
+                              ? state.project.commands[(size_t)state.current_command].name
+                              : "";
     if (!is_same)
     {
         remember_project(state);
@@ -349,6 +356,7 @@ static void open_project(AppState& state, const std::string& path)
         }
     }
     remember_project(state);
+    state.project_start = now_ms();
     rescan_project(state);
     app_set_status(state, "");
 }
@@ -402,8 +410,8 @@ static void apply_file_list(AppState& state, std::vector<FileEntry>& entries)
     for (size_t i = 0; i < entries.size(); i++)
     {
         // Folders of a project may overlap
-        bool is_double = kept > 0 &&
-            files_key(entries[kept - 1].path) == files_key(entries[i].path);
+        bool is_double =
+            kept > 0 && files_key(entries[kept - 1].path) == files_key(entries[i].path);
         if (!is_double)
         {
             if (kept != i)
@@ -423,8 +431,8 @@ static void apply_file_list(AppState& state, std::vector<FileEntry>& entries)
         present[files_key(entry.path)] = true;
         is_changed = is_changed || entry.path != state.files[i].path;
         int file = symbol_index_file(state.index, entry.path);
-        bool is_known = file >= 0 &&
-            state.index.files[(size_t)file].write_time == entry.write_time;
+        bool is_known =
+            file >= 0 && state.index.files[(size_t)file].write_time == entry.write_time;
         if (!is_known && find_document(state, entry.path) == nullptr)
         {
             Job job;
@@ -437,7 +445,7 @@ static void apply_file_list(AppState& state, std::vector<FileEntry>& entries)
     for (const IndexFile& file : state.index.files)
     {
         bool is_gone = !file.symbols.symbols.empty() && !present[files_key(file.path)] &&
-            find_document(state, file.path) == nullptr;
+                       find_document(state, file.path) == nullptr;
         if (is_gone)
         {
             symbol_index_remove_file(state.index, std::string(file.path));
@@ -624,7 +632,7 @@ static void push_history(AppState& state)
         return;
     }
     bool is_same = !state.history.empty() && state.history.back().path == document->path &&
-        state.history.back().offset == view->cursor;
+                   state.history.back().offset == view->cursor;
     if (!is_same)
     {
         state.history.push_back({ document->path, view->cursor });
@@ -943,8 +951,8 @@ static void attach_diagnostics(const AppState& state, Document& document)
     for (const OutputLine& line : state.build.lines)
     {
         bool is_here = line.kind != OutputKind::PLAIN && line.line >= 0 &&
-            files_key(line.path) == key &&
-            line.line < text_buffer_line_count(document.buffer);
+                       files_key(line.path) == key &&
+                       line.line < text_buffer_line_count(document.buffer);
         if (!is_here)
         {
             continue;
@@ -953,13 +961,13 @@ static void attach_diagnostics(const AppState& state, Document& document)
         bool is_known = false;
         for (const Diagnostic& diagnostic : document.diagnostics)
         {
-            is_known = is_known ||
-                (diagnostic.line == line.line && diagnostic.message == line.message);
+            is_known =
+                is_known || (diagnostic.line == line.line && diagnostic.message == line.message);
         }
         if (!is_known)
         {
-            document.diagnostics.push_back({ line.line, line.column,
-                line.kind == OutputKind::FAILURE, line.message });
+            document.diagnostics.push_back(
+                { line.line, line.column, line.kind == OutputKind::FAILURE, line.message });
         }
     }
 }
@@ -976,6 +984,7 @@ static void start_search(AppState& state)
     search.rows.clear();
     search.hit_count = 0;
     search.pending = 0;
+    search.start_time = now_ms();
     jobs_set_generation(JobKind::SEARCH, search.generation);
     std::string needle = search.needle.data();
     if (needle.empty())
@@ -1049,6 +1058,10 @@ static void apply_search(AppState& state, JobResult& result)
         search.hit_count += (int)file.hits.size();
         search.files.push_back(std::move(file));
     }
+    if (search.pending == 0)
+    {
+        log_info("search took %.0f ms, %d found", now_ms() - search.start_time, search.hit_count);
+    }
 }
 
 static void go_to_definition(AppState& state, int offset)
@@ -1069,8 +1082,8 @@ static void go_to_definition(AppState& state, int offset)
         {
             start--;
         }
-        app_set_status(state, "No definition of " + text.substr((size_t)start) +
-            " in the project");
+        app_set_status(state,
+                       "No definition of " + text.substr((size_t)start) + " in the project");
         return;
     }
     if (places.size() > 1)

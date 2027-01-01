@@ -41,7 +41,7 @@ struct Place
 // starts. Empty when nothing fits, or in comments and strings. Before a letter is typed, only
 // members are offered (after '.', '->' and '::').
 void resolver_complete(const CodeContext& context, std::vector<Suggestion>& suggestions,
-    int& replace_start);
+                       int& replace_start);
 
 // Where the name that ends at the cursor is defined, best first. line is the one the name is
 // on: asked at a definition, it gives the declarations instead.
@@ -50,4 +50,4 @@ void resolver_definitions(const CodeContext& context, int line, std::vector<Plac
 // The signatures of the function whose arguments the cursor is in, and which argument it is
 // at. Returns false outside a call.
 bool resolver_call(const CodeContext& context, std::vector<std::string>& signatures,
-    int& argument);
+                   int& argument);

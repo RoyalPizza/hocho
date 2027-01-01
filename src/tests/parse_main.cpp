@@ -17,8 +17,8 @@
 // hocho_parse --fuzz <folder>...             feeds it cut and damaged files; must not crash
 
 constexpr int FUZZ_ROUNDS = 12; // per file
-constexpr const char* KIND_NAMES[] = { "namespace", "struct", "enum", "enum member", "typedef",
-    "function", "variable", "member", "macro" };
+constexpr const char* KIND_NAMES[] = { "namespace", "struct",   "enum",   "enum member", "typedef",
+                                       "function",  "variable", "member", "macro" };
 constexpr int KIND_COUNT = 9;
 
 static double now_ms();
@@ -88,11 +88,11 @@ int main(int argc, char** argv)
     }
 
     log_output("%d files, %lld lines, %.1f MB, %.1f ms on one thread", (int)entries.size(), lines,
-        (double)bytes / 1e6, time);
+               (double)bytes / 1e6, time);
     if (time > 0)
     {
         log_output("%.1f million lines per second; slowest file %.2f ms: %s",
-            (double)lines / time / 1e3, slowest, slowest_path.c_str());
+                   (double)lines / time / 1e3, slowest, slowest_path.c_str());
     }
     for (int i = 0; i < KIND_COUNT; i++)
     {
@@ -119,9 +119,9 @@ static void list_symbols(const std::string& path, const FileSymbols& file)
         std::string signature(parser_text(file, symbol.signature));
         std::string type(parser_text(file, symbol.type));
         log_output("%s:%d: %s%s %s%s%s [%s] %s", path.c_str(), symbol.line + 1,
-            KIND_NAMES[(int)symbol.kind], symbol.is_definition ? "" : " (declared)",
-            container.c_str(), container.empty() ? "" : "::", name.c_str(), type.c_str(),
-            signature.c_str());
+                   KIND_NAMES[(int)symbol.kind], symbol.is_definition ? "" : " (declared)",
+                   container.c_str(), container.empty() ? "" : "::", name.c_str(), type.c_str(),
+                   signature.c_str());
     }
 }
 

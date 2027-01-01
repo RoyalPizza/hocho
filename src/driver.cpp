@@ -11,7 +11,7 @@
 #include <vector>
 
 constexpr int FRAMES_AFTER_INPUT = 3;
-constexpr int SETTLE_FRAMES = 6;     // in a row without work
+constexpr int SETTLE_FRAMES = 6; // in a row without work
 constexpr int MAX_SETTLE_FRAMES = 20000;
 
 struct Driver
@@ -118,8 +118,8 @@ void driver_update(AppState& state)
         {
             driver.is_finished = true;
             std::string path = driver.report.substr(0, driver.report.find('\n'));
-            std::string text = driver.report.substr(std::min(path.size() + 1,
-                driver.report.size()));
+            std::string text =
+                driver.report.substr(std::min(path.size() + 1, driver.report.size()));
             text += driver.failures == 0 ? "ok\n" : std::to_string(driver.failures) + " failed\n";
             files_write(path, text);
         }
@@ -250,14 +250,24 @@ static ImGuiKey key_from_name(const std::string& name)
         const char* name;
         ImGuiKey key;
     };
-    constexpr NamedKey KEYS[] = { { "ctrl", ImGuiMod_Ctrl }, { "shift", ImGuiMod_Shift },
-        { "alt", ImGuiMod_Alt }, { "enter", ImGuiKey_Enter }, { "tab", ImGuiKey_Tab },
-        { "escape", ImGuiKey_Escape }, { "backspace", ImGuiKey_Backspace },
-        { "delete", ImGuiKey_Delete }, { "left", ImGuiKey_LeftArrow },
-        { "right", ImGuiKey_RightArrow }, { "up", ImGuiKey_UpArrow },
-        { "down", ImGuiKey_DownArrow }, { "home", ImGuiKey_Home }, { "end", ImGuiKey_End },
-        { "pageup", ImGuiKey_PageUp }, { "pagedown", ImGuiKey_PageDown },
-        { "space", ImGuiKey_Space }, { "f12", ImGuiKey_F12 } };
+    constexpr NamedKey KEYS[] = { { "ctrl", ImGuiMod_Ctrl },
+                                  { "shift", ImGuiMod_Shift },
+                                  { "alt", ImGuiMod_Alt },
+                                  { "enter", ImGuiKey_Enter },
+                                  { "tab", ImGuiKey_Tab },
+                                  { "escape", ImGuiKey_Escape },
+                                  { "backspace", ImGuiKey_Backspace },
+                                  { "delete", ImGuiKey_Delete },
+                                  { "left", ImGuiKey_LeftArrow },
+                                  { "right", ImGuiKey_RightArrow },
+                                  { "up", ImGuiKey_UpArrow },
+                                  { "down", ImGuiKey_DownArrow },
+                                  { "home", ImGuiKey_Home },
+                                  { "end", ImGuiKey_End },
+                                  { "pageup", ImGuiKey_PageUp },
+                                  { "pagedown", ImGuiKey_PageDown },
+                                  { "space", ImGuiKey_Space },
+                                  { "f12", ImGuiKey_F12 } };
     for (const NamedKey& named : KEYS)
     {
         if (name == named.name)
@@ -294,7 +304,7 @@ static void expect(AppState& state, const std::string& arguments)
     if (found != value)
     {
         driver.report += "FAILED: line " + std::to_string(driver.next) + ": " + what + " is '" +
-            found + "', not '" + value + "'\n";
+                         found + "', not '" + value + "'\n";
         driver.failures++;
     }
 }
@@ -386,8 +396,8 @@ static std::string fact(AppState& state, const std::string& what, const std::str
     if (what == "completion")
     {
         return view->completion.is_open
-            ? view->completion.items[(size_t)view->completion.selected].text
-            : "";
+                   ? view->completion.items[(size_t)view->completion.selected].text
+                   : "";
     }
     if (what == "hint")
     {

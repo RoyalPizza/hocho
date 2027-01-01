@@ -45,4 +45,4 @@ struct FileEntry
 // Add every file below directory with one of these extensions (lower case). Skips folders
 // that start with a dot. Returns false if the directory can't be read.
 bool files_list(const std::string& directory, const std::vector<std::string>& extensions,
-    std::vector<FileEntry>& entries);
+                std::vector<FileEntry>& entries);

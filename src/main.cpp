@@ -30,7 +30,7 @@
 
 // Not declared in imgui_impl_win32.h, to keep <windows.h> out of that header
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hwnd, UINT msg, WPARAM wparam,
-    LPARAM lparam);
+                                                             LPARAM lparam);
 
 constexpr const wchar_t* WINDOW_CLASS_NAME = L"HochoWindow";
 constexpr int INITIAL_WIDTH = 1280;
@@ -38,14 +38,14 @@ constexpr int INITIAL_HEIGHT = 820;
 constexpr float BASE_DPI = 96.0f;
 constexpr int FONT_ID = 2; // in hocho.rc
 constexpr float UI_FONT_SIZE = 17.0f;
-constexpr int ACTIVE_FRAMES = 3;                // drawn after an event, so everything settles
-constexpr DWORD BLINK_MILLISECONDS = 250;       // redraws while the cursor blinks
-constexpr double BLINK_STOP_SECONDS = 11.0;     // without input; then it sleeps
-constexpr DWORD OCCLUDED_MILLISECONDS = 250;    // how often a hidden window looks again
-constexpr DWORD TOOLTIP_MILLISECONDS = 100;     // soon after the mouse stopped on something
+constexpr int ACTIVE_FRAMES = 3;              // drawn after an event, so everything settles
+constexpr DWORD BLINK_MILLISECONDS = 250;     // redraws while the cursor blinks
+constexpr double BLINK_STOP_SECONDS = 11.0;   // without input; then it sleeps
+constexpr DWORD OCCLUDED_MILLISECONDS = 1000; // how often a hidden window looks again
+constexpr DWORD TOOLTIP_MILLISECONDS = 100;   // soon after the mouse stopped on something
 constexpr double TOOLTIP_SECONDS = 1.5;
 constexpr DWORD DEVICE_RETRY_MILLISECONDS = 500;
-constexpr DWORD BORDER_NONE = 0xFFFFFFFE;       // DWMWA_COLOR_NONE
+constexpr DWORD BORDER_NONE = 0xFFFFFFFE; // DWMWA_COLOR_NONE
 
 struct Window
 {
@@ -68,9 +68,9 @@ struct Window
 
 struct Options
 {
-    std::string path;   // a file or project to open
-    std::string data;   // instead of %APPDATA%\Hocho
-    std::string drive;  // --drive script.txt report.txt
+    std::string path;  // a file or project to open
+    std::string data;  // instead of %APPDATA%\Hocho
+    std::string drive; // --drive script.txt report.txt
     std::string report;
     std::string profile; // --profile report.txt: measure, and quit
     std::string theme;
@@ -92,7 +92,7 @@ static void wait_for_events(const AppState& state, int& active_frames, double la
 static bool pump_messages();
 static void render();
 static void present(bool is_waiting);
-static void update_title(const AppState& state, std::string& shown);
+static void update_title(AppState& state, std::string& shown);
 static std::string data_directory();
 static void read_options(Options& options);
 static double now_ms();
@@ -122,7 +122,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
     {
         log_error("could not start");
         MessageBoxW(nullptr, L"Hocho could not start. The log is in %APPDATA%\\Hocho.", L"Hocho",
-            MB_ICONERROR);
+                    MB_ICONERROR);
         return 1;
     }
     load_fonts(state);
@@ -287,8 +287,8 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
             const RECT* suggested = (const RECT*)lparam;
             window.pending_dpi_scale = (float)HIWORD(wparam) / BASE_DPI;
             SetWindowPos(hwnd, nullptr, suggested->left, suggested->top,
-                suggested->right - suggested->left, suggested->bottom - suggested->top,
-                SWP_NOZORDER | SWP_NOACTIVATE);
+                         suggested->right - suggested->left, suggested->bottom - suggested->top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
             return 0;
         }
 
@@ -334,8 +334,8 @@ static bool window_create(Theme theme, bool is_hidden_start)
     }
 
     window.hwnd = CreateWindowExW(0, WINDOW_CLASS_NAME, L"Hocho", WS_OVERLAPPEDWINDOW,
-        CW_USEDEFAULT, CW_USEDEFAULT, INITIAL_WIDTH, INITIAL_HEIGHT, nullptr, nullptr,
-        window_class.hInstance, nullptr);
+                                  CW_USEDEFAULT, CW_USEDEFAULT, INITIAL_WIDTH, INITIAL_HEIGHT,
+                                  nullptr, nullptr, window_class.hInstance, nullptr);
     if (window.hwnd == nullptr)
     {
         log_error("CreateWindowExW: %lu", GetLastError());
@@ -343,7 +343,8 @@ static bool window_create(Theme theme, bool is_hidden_start)
     }
     window.dpi_scale = is_hidden_start ? 1.0f : (float)GetDpiForWindow(window.hwnd) / BASE_DPI;
     SetWindowPos(window.hwnd, nullptr, 0, 0, (int)(INITIAL_WIDTH * window.dpi_scale),
-        (int)(INITIAL_HEIGHT * window.dpi_scale), SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+                 (int)(INITIAL_HEIGHT * window.dpi_scale),
+                 SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (!create_device() || !create_target())
     {
         return false;
@@ -360,8 +361,7 @@ static bool window_create(Theme theme, bool is_hidden_start)
     io.KeyRepeatDelay = 0.25f * (float)(delay + 1);
     io.KeyRepeatRate = 1.0f / (2.5f + (float)speed * 27.5f / 31.0f);
     apply_theme(theme);
-    if (!ImGui_ImplWin32_Init(window.hwnd) ||
-        !ImGui_ImplDX11_Init(window.device, window.context))
+    if (!ImGui_ImplWin32_Init(window.hwnd) || !ImGui_ImplDX11_Init(window.device, window.context))
     {
         log_error("Dear ImGui could not start");
         return false;
@@ -404,9 +404,10 @@ static bool create_device()
     HRESULT hr = E_FAIL;
     for (D3D_DRIVER_TYPE driver : drivers)
     {
-        hr = D3D11CreateDeviceAndSwapChain(nullptr, driver, nullptr,
-            D3D11_CREATE_DEVICE_SINGLETHREADED, levels, ARRAYSIZE(levels), D3D11_SDK_VERSION,
-            &description, &window.swap_chain, &window.device, nullptr, &window.context);
+        hr = D3D11CreateDeviceAndSwapChain(
+            nullptr, driver, nullptr, D3D11_CREATE_DEVICE_SINGLETHREADED, levels,
+            ARRAYSIZE(levels), D3D11_SDK_VERSION, &description, &window.swap_chain, &window.device,
+            nullptr, &window.context);
         if (SUCCEEDED(hr))
         {
             break;
@@ -504,13 +505,14 @@ static void load_fonts(AppState& state)
     window.font_data = map_font(L"segoeui.ttf", segoe_size);
     window.japanese_data = map_font(L"YuGothR.ttc", japanese_size);
 
-    ImFont* interface_font = window.font_data != nullptr
-        ? atlas->AddFontFromMemoryTTF(window.font_data, (int)segoe_size, UI_FONT_SIZE, &config)
-        : atlas->AddFontDefault();
+    ImFont* interface_font =
+        window.font_data != nullptr
+            ? atlas->AddFontFromMemoryTTF(window.font_data, (int)segoe_size, UI_FONT_SIZE, &config)
+            : atlas->AddFontDefault();
     if (window.japanese_data != nullptr)
     {
         atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size, UI_FONT_SIZE,
-            &merged);
+                                    &merged);
     }
     ImGui::GetIO().FontDefault = interface_font;
     ImGui::GetStyle().FontSizeBase = UI_FONT_SIZE;
@@ -527,15 +529,16 @@ static void load_fonts(AppState& state)
         HRSRC resource = FindResourceW(nullptr, MAKEINTRESOURCEW(FONT_ID), RT_RCDATA);
         HGLOBAL loaded = resource != nullptr ? LoadResource(nullptr, resource) : nullptr;
         void* data = loaded != nullptr ? LockResource(loaded) : nullptr;
-        state.code_font = data != nullptr
-            ? atlas->AddFontFromMemoryTTF(data, (int)SizeofResource(nullptr, resource),
-                  UI_FONT_SIZE, &config)
-            : atlas->AddFontDefault();
+        state.code_font =
+            data != nullptr
+                ? atlas->AddFontFromMemoryTTF(data, (int)SizeofResource(nullptr, resource),
+                                              UI_FONT_SIZE, &config)
+                : atlas->AddFontDefault();
     }
     if (window.japanese_data != nullptr)
     {
         atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size, UI_FONT_SIZE,
-            &merged);
+                                    &merged);
     }
 }
 
@@ -549,8 +552,8 @@ static void* map_font(const wchar_t* name, size_t& size)
     {
         return nullptr;
     }
-    HANDLE file = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0,
-        nullptr);
+    HANDLE file =
+        CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr);
     if (file == INVALID_HANDLE_VALUE)
     {
         return nullptr;
@@ -558,8 +561,8 @@ static void* map_font(const wchar_t* name, size_t& size)
     void* data = nullptr;
     LARGE_INTEGER file_size = {};
     HANDLE mapping = GetFileSizeEx(file, &file_size) && file_size.QuadPart > 0
-        ? CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr)
-        : nullptr;
+                         ? CreateFileMappingW(file, nullptr, PAGE_READONLY, 0, 0, nullptr)
+                         : nullptr;
     if (mapping != nullptr)
     {
         data = MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, 0);
@@ -582,8 +585,8 @@ static void handle_window_changes()
     if (window.pending_width > 0 && window.swap_chain != nullptr)
     {
         destroy_target();
-        HRESULT hr = window.swap_chain->ResizeBuffers(0, (UINT)window.pending_width,
-            (UINT)window.pending_height, DXGI_FORMAT_UNKNOWN, 0);
+        HRESULT hr = window.swap_chain->ResizeBuffers(
+            0, (UINT)window.pending_width, (UINT)window.pending_height, DXGI_FORMAT_UNKNOWN, 0);
         window.pending_width = 0;
         window.is_device_lost = FAILED(hr) || !create_target();
     }
@@ -619,8 +622,8 @@ static void wait_for_events(const AppState& state, int& active_frames, double la
     }
     (void)state;
     HANDLE wake = (HANDLE)jobs_wake_event();
-    DWORD result = MsgWaitForMultipleObjectsEx(1, &wake, timeout, QS_ALLINPUT,
-        MWMO_INPUTAVAILABLE);
+    DWORD result =
+        MsgWaitForMultipleObjectsEx(1, &wake, timeout, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
     if (result != WAIT_TIMEOUT)
     {
         active_frames = ACTIVE_FRAMES;
@@ -662,10 +665,10 @@ static void present(bool is_waiting)
     window.is_device_lost = hr == DXGI_ERROR_DEVICE_REMOVED || hr == DXGI_ERROR_DEVICE_RESET;
 }
 
-static void update_title(const AppState& state, std::string& shown)
+static void update_title(AppState& state, std::string& shown)
 {
     std::string title;
-    const Document* document = app_active_document(const_cast<AppState&>(state));
+    const Document* document = app_active_document(state);
     if (document != nullptr)
     {
         title = document->name + " - ";
@@ -810,11 +813,11 @@ static void write_profile(const std::string& path, double startup, std::vector<d
     GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&memory, sizeof(memory));
     char text[400];
     snprintf(text, sizeof(text),
-        "start to first frame  %.1f ms\n"
-        "a key press and frame %.2f ms typical, %.2f ms at 95%%, %.2f ms at most\n"
-        "private memory        %.1f MB\n",
-        startup, frames[frames.size() / 2], frames[frames.size() * 95 / 100], frames.back(),
-        (double)memory.PrivateUsage / 1e6);
+             "start to first frame  %.1f ms\n"
+             "a key press and frame %.2f ms typical, %.2f ms at 95%%, %.2f ms at most\n"
+             "private memory        %.1f MB\n",
+             startup, frames[frames.size() / 2], frames[frames.size() * 95 / 100], frames.back(),
+             (double)memory.PrivateUsage / 1e6);
     files_write(path, text);
 }
 #endif

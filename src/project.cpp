@@ -5,7 +5,7 @@
 #include "tomlc17.h"
 
 static bool read_strings(toml_datum_t table, const char* key, std::vector<std::string>& values,
-    std::string& error);
+                         std::string& error);
 
 bool project_load(const std::string& path, Project& project, std::string& error)
 {
@@ -19,7 +19,7 @@ bool project_load(const std::string& path, Project& project, std::string& error)
 }
 
 bool project_parse(const std::string& path, std::string_view text, Project& project,
-    std::string& error)
+                   std::string& error)
 {
     project = Project{};
     if (text.substr(0, 3) == "\xEF\xBB\xBF")
@@ -41,7 +41,7 @@ bool project_parse(const std::string& path, std::string_view text, Project& proj
     project.name = project.name.substr(0, project.name.find_last_of('.'));
     std::vector<std::string> folders;
     bool is_valid = read_strings(toml.toptab, "folders", folders, error) &&
-        read_strings(toml.toptab, "extensions", project.extensions, error);
+                    read_strings(toml.toptab, "extensions", project.extensions, error);
     for (const std::string& folder : folders)
     {
         project.folders.push_back(files_absolute(project.directory, folder));
@@ -106,7 +106,7 @@ std::string project_template()
 }
 
 static bool read_strings(toml_datum_t table, const char* key, std::vector<std::string>& values,
-    std::string& error)
+                         std::string& error)
 {
     toml_datum_t list = toml_get(table, key);
     if (list.type == TOML_UNKNOWN)

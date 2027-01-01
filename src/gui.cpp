@@ -27,7 +27,7 @@ static void handle_shortcuts(AppState& state);
 static void draw_menu_bar(AppState& state);
 static void draw_body(AppState& state, ImVec2 size);
 static void draw_splitter(const char* id, ImVec2 size, bool is_vertical, float& value,
-    float direction);
+                          float direction);
 static void draw_tree(AppState& state);
 static void draw_tree_nodes(AppState& state, const std::vector<int>& nodes);
 static void draw_panes(AppState& state, ImVec2 size);
@@ -36,7 +36,7 @@ static void draw_welcome(AppState& state);
 static void draw_find_bar(AppState& state, CodeView& view, Document& document);
 static void update_matches(FindBar& find, const Document& document);
 static void go_to_match(FindBar& find, CodeView& view, Document& document, int direction,
-    bool is_focus_kept);
+                        bool is_focus_kept);
 static void replace_match(FindBar& find, CodeView& view, Document& document);
 static void replace_all(AppState& state, CodeView& view, Document& document);
 static void draw_panel(AppState& state);
@@ -53,7 +53,7 @@ static bool draw_toggle(const char* label, bool& value, const char* tooltip);
 static void open_find(AppState& state);
 static void open_search(AppState& state);
 static void open_files(AppState& state);
-static void copy_word(const AppState& state, std::array<char, TEXT_FIELD_SIZE>& field);
+static void copy_word(AppState& state, std::array<char, TEXT_FIELD_SIZE>& field);
 
 void gui_draw(AppState& state)
 {
@@ -70,9 +70,9 @@ void gui_draw(AppState& state)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::Begin("##main", nullptr,
-        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-            ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoBringToFrontOnFocus |
-            ImGuiWindowFlags_NoNav);
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_MenuBar |
+                     ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNav);
     ImGui::PopStyleVar(2);
     draw_menu_bar(state);
     float status_height = ImGui::GetFrameHeight();
@@ -208,11 +208,10 @@ static void open_search(AppState& state)
 }
 
 // Start a search with what is selected, if that is part of one line.
-static void copy_word(const AppState& state, std::array<char, TEXT_FIELD_SIZE>& field)
+static void copy_word(AppState& state, std::array<char, TEXT_FIELD_SIZE>& field)
 {
-    AppState& mutable_state = const_cast<AppState&>(state);
-    const CodeView* view = app_active_view(mutable_state);
-    const Document* document = app_active_document(mutable_state);
+    const CodeView* view = app_active_view(state);
+    const Document* document = app_active_document(state);
     if (document == nullptr)
     {
         return;
@@ -357,7 +356,7 @@ static void draw_menu_bar(AppState& state)
             const BuildCommand& command = state.project.commands[(size_t)i];
             ImGui::PushID(i);
             if (ImGui::MenuItem(command.name.c_str(), command.run.c_str(),
-                i == state.current_command))
+                                i == state.current_command))
             {
                 state.current_command = i;
             }
@@ -397,7 +396,7 @@ static void draw_menu_bar(AppState& state)
             for (int i = 0; i < THEME_COUNT; i++)
             {
                 if (ImGui::MenuItem(theme_name((Theme)i), nullptr,
-                    state.settings.theme == (Theme)i))
+                                    state.settings.theme == (Theme)i))
                 {
                     state.settings.theme = (Theme)i;
                     state.is_theme_changed = true;
@@ -445,39 +444,39 @@ static void draw_body(AppState& state, ImVec2 size)
     bool is_tree_shown = settings.is_tree_shown && !state.project.path.empty();
     float tree_width = 0.0f;
     ImGui::BeginChild("##body", size, ImGuiChildFlags_None,
-        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     if (is_tree_shown)
     {
         float max_width = std::max(size.x - scaled(MIN_CODE_SIZE), scaled(MIN_TREE_WIDTH));
         tree_width = std::clamp(scaled(settings.tree_width), scaled(MIN_TREE_WIDTH), max_width);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(scaled(8.0f), scaled(8.0f)));
         ImGui::BeginChild("##tree", ImVec2(tree_width, size.y),
-            ImGuiChildFlags_AlwaysUseWindowPadding);
+                          ImGuiChildFlags_AlwaysUseWindowPadding);
         ImGui::PopStyleVar();
         draw_tree(state);
         ImGui::EndChild();
         ImGui::SameLine();
         draw_splitter("##tree splitter", ImVec2(splitter, size.y), true, settings.tree_width,
-            1.0f);
+                      1.0f);
         ImGui::SameLine();
         tree_width += splitter;
     }
 
     ImGui::BeginChild("##right", ImVec2(size.x - tree_width, size.y), ImGuiChildFlags_None,
-        ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                      ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
     float panel_height = 0.0f;
     if (state.is_panel_shown)
     {
         float max_height = std::max(size.y - scaled(MIN_CODE_SIZE), scaled(MIN_PANEL_HEIGHT));
-        panel_height = std::clamp(scaled(settings.panel_height), scaled(MIN_PANEL_HEIGHT),
-            max_height);
+        panel_height =
+            std::clamp(scaled(settings.panel_height), scaled(MIN_PANEL_HEIGHT), max_height);
     }
     float code_height = size.y - panel_height - (state.is_panel_shown ? splitter : 0.0f);
     draw_panes(state, ImVec2(size.x - tree_width, code_height));
     if (state.is_panel_shown)
     {
         draw_splitter("##panel splitter", ImVec2(size.x - tree_width, splitter), false,
-            settings.panel_height, -1.0f);
+                      settings.panel_height, -1.0f);
         ImGui::BeginChild("##panel", ImVec2(size.x - tree_width, panel_height));
         draw_panel(state);
         ImGui::EndChild();
@@ -488,15 +487,15 @@ static void draw_body(AppState& state, ImVec2 size)
 
 // A bar to drag. Changes value, a size at 100%, by how far it moves.
 static void draw_splitter(const char* id, ImVec2 size, bool is_vertical, float& value,
-    float direction)
+                          float direction)
 {
     ImGui::InvisibleButton(id, size);
     bool is_active = ImGui::IsItemActive();
     if (is_active || ImGui::IsItemHovered())
     {
         ImGui::SetMouseCursor(is_vertical ? ImGuiMouseCursor_ResizeEW : ImGuiMouseCursor_ResizeNS);
-        ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(),
-            ImGui::GetItemRectMax(), theme_colors().border);
+        ImGui::GetWindowDrawList()->AddRectFilled(ImGui::GetItemRectMin(), ImGui::GetItemRectMax(),
+                                                  theme_colors().border);
     }
     if (is_active)
     {
@@ -544,7 +543,7 @@ static void draw_tree_nodes(AppState& state, const std::vector<int>& nodes)
             continue;
         }
         ImGuiTreeNodeFlags flags = ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_SpanAvailWidth |
-            ImGuiTreeNodeFlags_NoTreePushOnOpen;
+                                   ImGuiTreeNodeFlags_NoTreePushOnOpen;
         flags |= active != nullptr && active->path == node.path ? ImGuiTreeNodeFlags_Selected : 0;
         ImGui::TreeNodeEx(node.name.c_str(), flags);
         if (ImGui::IsItemClicked())
@@ -567,7 +566,7 @@ static void draw_panes(AppState& state, ImVec2 size)
         }
         ImGui::PushID(i);
         ImGui::BeginChild("##pane", ImVec2(width, size.y), ImGuiChildFlags_None,
-            ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
+                          ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse);
         draw_pane(state, i);
         ImGui::EndChild();
         ImGui::PopID();
@@ -584,7 +583,8 @@ static void draw_pane(AppState& state, int index)
     }
 
     ImGuiTabBarFlags bar_flags = ImGuiTabBarFlags_Reorderable |
-        ImGuiTabBarFlags_FittingPolicyScroll | ImGuiTabBarFlags_NoTabListScrollingButtons;
+                                 ImGuiTabBarFlags_FittingPolicyScroll |
+                                 ImGuiTabBarFlags_NoTabListScrollingButtons;
     if (ImGui::BeginTabBar("##tabs", bar_flags))
     {
         bool is_select_wanted = pane.is_select_wanted;
@@ -595,9 +595,8 @@ static void draw_pane(AppState& state, int index)
             const Document* document = app_document(state, pane.views[(size_t)i].document_id);
             std::string label = document->name + "###" + std::to_string(document->id);
             ImGuiTabItemFlags flags = ImGuiTabItemFlags_None;
-            flags |= text_buffer_is_modified(document->buffer)
-                ? ImGuiTabItemFlags_UnsavedDocument
-                : 0;
+            flags |=
+                text_buffer_is_modified(document->buffer) ? ImGuiTabItemFlags_UnsavedDocument : 0;
             flags |= is_select_wanted && i == wanted ? ImGuiTabItemFlags_SetSelected : 0;
             bool is_kept = true;
             if (ImGui::BeginTabItem(label.c_str(), &is_kept, flags))
@@ -662,7 +661,7 @@ static void draw_pane(AppState& state, int index)
 static void draw_welcome(AppState& state)
 {
     const char* lines[] = { "Ctrl+O   open a file or project", "Ctrl+P   go to a file by name",
-        "Ctrl+Shift+F   find in the project", "F12   build" };
+                            "Ctrl+Shift+F   find in the project", "F12   build" };
     ImVec2 region = ImGui::GetContentRegionAvail();
     ImVec2 start = ImGui::GetCursorPos();
     float line_height = ImGui::GetTextLineHeight() * 1.6f;
@@ -670,15 +669,13 @@ static void draw_welcome(AppState& state)
     bool has_project = !state.project.path.empty();
     const char* title = has_project ? state.project.name.c_str() : "Hocho";
     ImGui::PushFont(nullptr, UI_FONT_SIZE * 1.6f);
-    ImGui::SetCursorPos(
-        ImVec2(start.x + (region.x - ImGui::CalcTextSize(title).x) / 2.0f, y));
+    ImGui::SetCursorPos(ImVec2(start.x + (region.x - ImGui::CalcTextSize(title).x) / 2.0f, y));
     ImGui::TextUnformatted(title);
     ImGui::PopFont();
     y += line_height * 2.0f;
     for (const char* line : lines)
     {
-        ImGui::SetCursorPos(
-            ImVec2(start.x + (region.x - ImGui::CalcTextSize(line).x) / 2.0f, y));
+        ImGui::SetCursorPos(ImVec2(start.x + (region.x - ImGui::CalcTextSize(line).x) / 2.0f, y));
         ImGui::TextDisabled("%s", line);
         y += line_height;
     }
@@ -704,7 +701,7 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(scaled(8.0f), scaled(6.0f)));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(scaled(6.0f), scaled(6.0f)));
     ImGui::BeginChild("##find", ImVec2(0.0f, 0.0f),
-        ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
+                      ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
     float field = scaled(280.0f);
 
     if (find.is_focus_wanted)
@@ -713,11 +710,12 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
         find.is_focus_wanted = false;
     }
     ImGui::SetNextItemWidth(field);
-    bool is_typed = ImGui::InputTextWithHint("##needle", "Find", find.needle.data(),
-        find.needle.size(), ImGuiInputTextFlags_AutoSelectAll);
+    bool is_typed =
+        ImGui::InputTextWithHint("##needle", "Find", find.needle.data(), find.needle.size(),
+                                 ImGuiInputTextFlags_AutoSelectAll);
     bool is_focused = ImGui::IsItemFocused();
     bool is_entered = ImGui::IsItemDeactivated() && (ImGui::IsKeyPressed(ImGuiKey_Enter) ||
-        ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
+                                                     ImGui::IsKeyPressed(ImGuiKey_KeypadEnter));
     ImGui::SameLine();
     is_typed |= draw_toggle("Aa", find.options.is_case_sensitive, "Match upper and lower case");
     ImGui::SameLine();
@@ -748,13 +746,14 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
     }
     ImGui::SameLine();
     auto current = std::lower_bound(find.matches.begin(), find.matches.end(),
-        std::min(view.cursor, view.anchor));
+                                    std::min(view.cursor, view.anchor));
     bool is_at_match = current != find.matches.end() &&
-        *current == std::min(view.cursor, view.anchor) && view.cursor != view.anchor;
+                       *current == std::min(view.cursor, view.anchor) &&
+                       view.cursor != view.anchor;
     if (is_at_match)
     {
         ImGui::TextDisabled("%d of %d", (int)(current - find.matches.begin()) + 1,
-            (int)find.matches.size());
+                            (int)find.matches.size());
     }
     else if (find.needle[0] != '\0')
     {
@@ -763,7 +762,7 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
 
     ImGui::SetNextItemWidth(field);
     ImGui::InputTextWithHint("##replacement", "Replace with", find.replacement.data(),
-        find.replacement.size());
+                             find.replacement.size());
     is_focused = is_focused || ImGui::IsItemFocused();
     ImGui::SameLine();
     ImGui::BeginDisabled(find.matches.empty());
@@ -793,9 +792,9 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
 static void update_matches(FindBar& find, const Document& document)
 {
     bool is_same = find.document_id == document.id && find.version == document.buffer.version &&
-        find.searched == find.needle.data() &&
-        find.searched_options.is_case_sensitive == find.options.is_case_sensitive &&
-        find.searched_options.is_whole_word == find.options.is_whole_word;
+                   find.searched == find.needle.data() &&
+                   find.searched_options.is_case_sensitive == find.options.is_case_sensitive &&
+                   find.searched_options.is_whole_word == find.options.is_whole_word;
     if (is_same)
     {
         return;
@@ -805,12 +804,12 @@ static void update_matches(FindBar& find, const Document& document)
     find.searched = find.needle.data();
     find.searched_options = find.options;
     search_find(text_buffer_text(document.buffer), find.searched, find.options, MAX_MATCHES,
-        find.matches);
+                find.matches);
 }
 
 // Select the next match after the cursor, or the one before it, going round at the ends.
 static void go_to_match(FindBar& find, CodeView& view, Document& document, int direction,
-    bool is_focus_kept)
+                        bool is_focus_kept)
 {
     update_matches(find, document);
     if (find.matches.empty())
@@ -841,7 +840,7 @@ static void replace_match(FindBar& find, CodeView& view, Document& document)
     int start = std::min(view.cursor, view.anchor);
     int end = std::max(view.cursor, view.anchor);
     bool is_match = end - start == (int)find.searched.size() &&
-        std::binary_search(find.matches.begin(), find.matches.end(), start);
+                    std::binary_search(find.matches.begin(), find.matches.end(), start);
     if (is_match)
     {
         code_view_replace(view, document, start, end, find.replacement.data());
@@ -888,11 +887,11 @@ static void draw_panel(AppState& state)
         return;
     }
     ImGuiTabItemFlags output_flags = is_select_wanted && state.panel_tab == PanelTab::OUTPUT
-        ? ImGuiTabItemFlags_SetSelected
-        : 0;
+                                         ? ImGuiTabItemFlags_SetSelected
+                                         : 0;
     ImGuiTabItemFlags search_flags = is_select_wanted && state.panel_tab == PanelTab::SEARCH
-        ? ImGuiTabItemFlags_SetSelected
-        : 0;
+                                         ? ImGuiTabItemFlags_SetSelected
+                                         : 0;
     if (ImGui::BeginTabItem("Output", nullptr, output_flags))
     {
         draw_output(state);
@@ -916,7 +915,7 @@ static void draw_output(AppState& state)
     BuildState& build = state.build;
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(scaled(10.0f), scaled(6.0f)));
     ImGui::BeginChild("##output", ImVec2(0.0f, 0.0f), ImGuiChildFlags_AlwaysUseWindowPadding,
-        ImGuiWindowFlags_HorizontalScrollbar);
+                      ImGuiWindowFlags_HorizontalScrollbar);
     ImGui::PopStyleVar();
     bool is_at_bottom = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
     ImGui::PushFont(state.code_font, state.settings.font_size - 1.0f);
@@ -927,9 +926,9 @@ static void draw_output(AppState& state)
         for (int i = clipper.DisplayStart; i < clipper.DisplayEnd; i++)
         {
             const OutputLine& line = build.lines[(size_t)i];
-            ImU32 color = line.kind == OutputKind::FAILURE ? colors.error
-                : line.kind == OutputKind::WARNING         ? colors.warning
-                                                           : colors.text;
+            ImU32 color = line.kind == OutputKind::FAILURE   ? colors.error
+                          : line.kind == OutputKind::WARNING ? colors.warning
+                                                             : colors.text;
             ImGui::PushID(i);
             ImGui::PushStyleColor(ImGuiCol_Text, color);
             bool has_place = !line.path.empty();
@@ -946,8 +945,7 @@ static void draw_output(AppState& state)
                 request.line = line.line;
                 request.column = line.column;
             }
-            ImGui::GetWindowDrawList()->AddText(ImGui::GetItemRectMin(), color,
-                line.text.c_str());
+            ImGui::GetWindowDrawList()->AddText(ImGui::GetItemRectMin(), color, line.text.c_str());
             if (!has_place)
             {
                 ImGui::PopStyleColor();
@@ -990,12 +988,13 @@ static void draw_search(AppState& state)
         search.is_focus_wanted = false;
     }
     ImGui::SetNextItemWidth(scaled(320.0f));
-    bool is_changed = ImGui::InputTextWithHint("##needle", "Find in project",
-        search.needle.data(), search.needle.size(), ImGuiInputTextFlags_AutoSelectAll);
+    bool is_changed =
+        ImGui::InputTextWithHint("##needle", "Find in project", search.needle.data(),
+                                 search.needle.size(), ImGuiInputTextFlags_AutoSelectAll);
     bool is_left = ImGui::IsItemFocused() && ImGui::IsKeyPressed(ImGuiKey_Escape, false);
     ImGui::SameLine();
-    is_changed |= draw_toggle("Aa", search.options.is_case_sensitive,
-        "Match upper and lower case");
+    is_changed |=
+        draw_toggle("Aa", search.options.is_case_sensitive, "Match upper and lower case");
     ImGui::SameLine();
     is_changed |= draw_toggle("W", search.options.is_whole_word, "Whole words only");
     if (is_changed)
@@ -1006,7 +1005,7 @@ static void draw_search(AppState& state)
     if (search.needle[0] != '\0')
     {
         ImGui::TextDisabled("%d in %d files%s", search.hit_count, (int)search.files.size(),
-            search.pending > 0 ? "..." : "");
+                            search.pending > 0 ? "..." : "");
     }
     if (is_left && app_active_view(state) != nullptr)
     {
@@ -1035,7 +1034,7 @@ static void draw_search(AppState& state)
             if (row.hit < 0)
             {
                 std::string title = app_short_path(state, file.path) + "  (" +
-                    std::to_string(file.hits.size()) + ")";
+                                    std::to_string(file.hits.size()) + ")";
                 draw->AddText(position, colors.type, title.c_str());
             }
             else
@@ -1047,7 +1046,7 @@ static void draw_search(AppState& state)
                 char number[16];
                 int digits = snprintf(number, sizeof(number), "%d", hit.line + 1);
                 draw->AddText(ImVec2(position.x + (float)(6 - digits) * letter, position.y),
-                    colors.line_number, number);
+                              colors.line_number, number);
                 float x = position.x + 8.0f * letter;
                 const char* text = hit.text.c_str();
                 size_t from = std::min((size_t)hit.text_column, hit.text.size());
@@ -1055,7 +1054,8 @@ static void draw_search(AppState& state)
                 float before = ImGui::CalcTextSize(text, text + from).x;
                 float width = ImGui::CalcTextSize(text + from, text + to).x;
                 draw->AddRectFilled(ImVec2(x + before, position.y),
-                    ImVec2(x + before + width, ImGui::GetItemRectMax().y), colors.match);
+                                    ImVec2(x + before + width, ImGui::GetItemRectMax().y),
+                                    colors.match);
                 draw->AddText(ImVec2(x, position.y), colors.text, text);
             }
             if (is_clicked)
@@ -1096,16 +1096,19 @@ static void draw_status_bar(AppState& state)
         snprintf(duration, sizeof(duration), " in %.1f s", build.duration / 1000.0);
         bool is_ok = build.exit_code == 0;
         text = build.command +
-            (build.is_stopped ? " stopped" : is_ok ? " succeeded" : " failed") + duration;
+               (build.is_stopped ? " stopped"
+                : is_ok          ? " succeeded"
+                                 : " failed") +
+               duration;
         if (build.error_count > 0)
         {
             text += ", " + std::to_string(build.error_count) +
-                (build.error_count == 1 ? " error" : " errors");
+                    (build.error_count == 1 ? " error" : " errors");
         }
         if (build.warning_count > 0)
         {
             text += ", " + std::to_string(build.warning_count) +
-                (build.warning_count == 1 ? " warning" : " warnings");
+                    (build.warning_count == 1 ? " warning" : " warnings");
         }
         color = is_ok ? colors.success : colors.error;
     }
@@ -1118,8 +1121,8 @@ static void draw_status_bar(AppState& state)
         const CodeView* view = app_active_view(state);
         int line = text_buffer_line_of(document->buffer, view->cursor);
         right = "Ln " + std::to_string(line + 1) + ", Col " +
-            std::to_string(code_view_column(*document, view->cursor) + 1) +
-            (document->buffer.is_crlf ? "    CRLF" : "    LF");
+                std::to_string(code_view_column(*document, view->cursor) + 1) +
+                (document->buffer.is_crlf ? "    CRLF" : "    LF");
     }
     if (!state.project.path.empty())
     {
@@ -1148,7 +1151,7 @@ static void draw_picker(AppState& state)
     const ImGuiViewport* viewport = ImGui::GetMainViewport();
     float width = std::min(scaled(PICKER_WIDTH), viewport->Size.x - scaled(40.0f));
     ImGui::SetNextWindowPos(ImVec2(viewport->Pos.x + (viewport->Size.x - width) / 2.0f,
-        viewport->Pos.y + scaled(48.0f)));
+                                   viewport->Pos.y + scaled(48.0f)));
     ImGui::SetNextWindowSize(ImVec2(width, 0.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(scaled(10.0f), scaled(10.0f)));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, ImGui::GetStyle().PopupRounding);
@@ -1158,8 +1161,9 @@ static void draw_picker(AppState& state)
         ImGui::SetNextWindowFocus();
     }
     ImGui::Begin("##picker", nullptr,
-        ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
-            ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav);
+                 ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoNav);
     ImGui::PopStyleColor();
     ImGui::PopStyleVar(2);
 
@@ -1169,7 +1173,7 @@ static void draw_picker(AppState& state)
     }
     ImGui::SetNextItemWidth(-1.0f);
     ImGui::InputTextWithHint("##typed", is_files ? "File name" : "Several definitions",
-        picker.typed.data(), picker.typed.size());
+                             picker.typed.data(), picker.typed.size());
     update_picker(state);
 
     int count = (int)picker.items.size();
@@ -1177,26 +1181,25 @@ static void draw_picker(AppState& state)
     if (count > 0)
     {
         int step = (ImGui::IsKeyPressed(ImGuiKey_DownArrow) ? 1 : 0) -
-            (ImGui::IsKeyPressed(ImGuiKey_UpArrow) ? 1 : 0);
+                   (ImGui::IsKeyPressed(ImGuiKey_UpArrow) ? 1 : 0);
         picker.selected = (picker.selected + step + count) % count;
     }
     bool is_entered = ImGui::IsKeyPressed(ImGuiKey_Enter, false) ||
-        ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
+                      ImGui::IsKeyPressed(ImGuiKey_KeypadEnter, false);
     int accepted = is_entered && count > 0 && !picker.is_new ? picker.selected : -1;
 
     float row_height = ImGui::GetTextLineHeight() + scaled(8.0f);
     ImGui::BeginChild("##items",
-        ImVec2(0.0f, row_height * (float)std::min(std::max(count, 1), PICKER_ROWS)));
+                      ImVec2(0.0f, row_height * (float)std::min(std::max(count, 1), PICKER_ROWS)));
     if (count == 0)
     {
-        ImGui::TextDisabled(state.files.empty() && is_files ? "No project files"
-                                                            : "Nothing fits");
+        ImGui::TextDisabled(state.files.empty() && is_files ? "No project files" : "Nothing fits");
     }
     for (int i = 0; i < count; i++)
     {
         ImGui::PushID(i);
         if (ImGui::Selectable("##item", i == picker.selected, 0,
-            ImVec2(0.0f, row_height - ImGui::GetStyle().ItemSpacing.y)))
+                              ImVec2(0.0f, row_height - ImGui::GetStyle().ItemSpacing.y)))
         {
             accepted = i;
         }
@@ -1204,9 +1207,8 @@ static void draw_picker(AppState& state)
         {
             ImGui::SetScrollHereY(0.5f);
         }
-        std::string path = is_files
-            ? state.files[(size_t)picker.items[(size_t)i]].path
-            : picker.places[(size_t)picker.items[(size_t)i]].path;
+        std::string path = is_files ? state.files[(size_t)picker.items[(size_t)i]].path
+                                    : picker.places[(size_t)picker.items[(size_t)i]].path;
         std::string first = files_name(path);
         std::string second = files_directory(app_short_path(state, path));
         if (!is_files)
@@ -1224,12 +1226,13 @@ static void draw_picker(AppState& state)
         float right = ImGui::GetItemRectMax().x - scaled(6.0f) - second_width;
         float first_end = position.x + ImGui::CalcTextSize(first.c_str()).x + scaled(16.0f);
         draw->AddText(ImVec2(std::max(right, first_end), position.y), colors.text_dim,
-            second.c_str());
+                      second.c_str());
         ImGui::PopID();
     }
     ImGui::EndChild();
 
-    bool is_left = ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
+    bool is_left =
+        ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
         (!picker.is_new && !ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows));
     ImGui::End();
     picker.is_new = false;
@@ -1265,9 +1268,9 @@ static void update_picker(AppState& state)
     int count = is_files ? (int)state.files.size() : (int)picker.places.size();
     for (int i = 0; i < count; i++)
     {
-        std::string text = is_files
-            ? app_short_path(state, state.files[(size_t)i].path)
-            : picker.places[(size_t)i].signature + " " + picker.places[(size_t)i].path;
+        std::string text =
+            is_files ? app_short_path(state, state.files[(size_t)i].path)
+                     : picker.places[(size_t)i].signature + " " + picker.places[(size_t)i].path;
         int score = typed.empty() ? 0 : search_score_path(text, typed);
         if (score >= 0 || typed.empty())
         {
@@ -1311,20 +1314,20 @@ static void draw_closing_question(AppState& state)
     ImVec2 center = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(scaled(8.0f), scaled(6.0f)));
-    if (!ImGui::BeginPopupModal(TITLE, nullptr,
-        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+    if (!ImGui::BeginPopupModal(
+            TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
     {
         ImGui::PopStyleVar();
         return;
     }
 
-    const Pane& pane = state.panes[(size_t)std::min(closing.request.pane,
-        (int)state.panes.size() - 1)];
+    const Pane& pane =
+        state.panes[(size_t)std::min(closing.request.pane, (int)state.panes.size() - 1)];
     bool has_view = !closing.is_quitting && closing.request.view >= 0 &&
-        closing.request.view < (int)pane.views.size();
-    Document* single = has_view
-        ? app_document(state, pane.views[(size_t)closing.request.view].document_id)
-        : nullptr;
+                    closing.request.view < (int)pane.views.size();
+    Document* single =
+        has_view ? app_document(state, pane.views[(size_t)closing.request.view].document_id)
+                 : nullptr;
     if (single != nullptr)
     {
         ImGui::Text("%s has unsaved changes.", single->name.c_str());
@@ -1335,7 +1338,7 @@ static void draw_closing_question(AppState& state)
         for (int i = app_next_modified(state, 0); i >= 0; i = app_next_modified(state, i + 1))
         {
             ImGui::BulletText("%s",
-                app_short_path(state, state.documents[(size_t)i]->path).c_str());
+                              app_short_path(state, state.documents[(size_t)i]->path).c_str());
         }
     }
     ImGui::Dummy(ImVec2(0.0f, scaled(6.0f)));
@@ -1394,8 +1397,8 @@ static void draw_changed_question(AppState& state)
     ImVec2 center = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(scaled(8.0f), scaled(6.0f)));
-    if (ImGui::BeginPopupModal(TITLE, nullptr,
-        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+    if (ImGui::BeginPopupModal(
+            TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
     {
         if (changed == nullptr)
         {
@@ -1404,15 +1407,15 @@ static void draw_changed_question(AppState& state)
         else
         {
             ImGui::Text("%s was changed on disk, and you have unsaved changes here.",
-                changed->name.c_str());
+                        changed->name.c_str());
             ImGui::Dummy(ImVec2(0.0f, scaled(6.0f)));
             bool is_theirs = ImGui::Button("Load the one on disk");
             ImGui::SameLine();
             bool is_mine = ImGui::Button("Keep mine");
             if (is_theirs || is_mine)
             {
-                Request& request = push_request(state,
-                    is_theirs ? RequestKind::RELOAD_THEIRS : RequestKind::KEEP_MINE);
+                Request& request = push_request(state, is_theirs ? RequestKind::RELOAD_THEIRS
+                                                                 : RequestKind::KEEP_MINE);
                 request.view = changed->id;
                 ImGui::CloseCurrentPopup();
             }
@@ -1432,8 +1435,8 @@ static void draw_about(AppState& state)
     ImVec2 center = ImGui::GetMainViewport()->GetCenter();
     ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(scaled(8.0f), scaled(6.0f)));
-    if (ImGui::BeginPopupModal(TITLE, nullptr,
-        ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
+    if (ImGui::BeginPopupModal(
+            TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
     {
         ImGui::TextUnformatted("Hocho " APP_VERSION);
         ImGui::TextUnformatted("A small, fast code editor for C and C++.");

@@ -156,7 +156,7 @@ std::string_view text_buffer_line(const TextBuffer& buffer, int line, std::strin
 }
 
 void text_buffer_replace(TextBuffer& buffer, int start, int end, std::string_view text,
-    bool is_typing)
+                         bool is_typing)
 {
     assert(start >= 0 && start <= end && end <= text_buffer_size(buffer));
     if (start == end && text.empty())
@@ -217,7 +217,7 @@ bool text_buffer_redo(TextBuffer& buffer, int& position)
     }
     int group = buffer.undo[buffer.undo_count].group;
     while (buffer.undo_count < (int)buffer.undo.size() &&
-        buffer.undo[buffer.undo_count].group == group)
+           buffer.undo[buffer.undo_count].group == group)
     {
         const UndoEdit& edit = buffer.undo[buffer.undo_count++];
         apply(buffer, edit.position, edit.position + (int)edit.removed.size(), edit.inserted);
@@ -267,7 +267,7 @@ static void reserve_gap(TextBuffer& buffer, int len)
     buffer.data.resize((size_t)old_size + grow);
     int tail = old_size - buffer.gap_end;
     memmove(buffer.data.data() + buffer.gap_end + grow, buffer.data.data() + buffer.gap_end,
-        (size_t)tail);
+            (size_t)tail);
     buffer.gap_end += grow;
 }
 
@@ -296,11 +296,12 @@ static void apply(TextBuffer& buffer, int start, int end, std::string_view text)
     if (change.lines_added > change.lines_removed)
     {
         starts.insert(starts.begin() + first + common,
-            (size_t)(change.lines_added - change.lines_removed), 0);
+                      (size_t)(change.lines_added - change.lines_removed), 0);
     }
     else if (change.lines_removed > change.lines_added)
     {
-        starts.erase(starts.begin() + first + common, starts.begin() + first + change.lines_removed);
+        starts.erase(starts.begin() + first + common,
+                     starts.begin() + first + change.lines_removed);
     }
     int line = first;
     for (size_t i = 0; i < text.size(); i++)
@@ -353,5 +354,5 @@ static bool join_typing(TextBuffer& buffer, int start, int end, std::string_view
 static bool is_word(char c)
 {
     return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
-        c == '_' || (unsigned char)c >= 0x80;
+           c == '_' || (unsigned char)c >= 0x80;
 }

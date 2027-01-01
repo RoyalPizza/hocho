@@ -124,8 +124,8 @@ static bool find_place(OutputLine& line)
         size_t slash = path.find_last_of("\\/");
         std::string_view name = slash == std::string_view::npos ? path : path.substr(slash + 1);
         bool is_path = name.find('.') != std::string_view::npos && name.back() != '.' &&
-            path.find_first_of("\"<>|*?(") == std::string_view::npos &&
-            path.find(": ") == std::string_view::npos;
+                       path.find_first_of("\"<>|*?(") == std::string_view::npos &&
+                       path.find(": ") == std::string_view::npos;
         if (!is_path)
         {
             continue;
@@ -151,8 +151,8 @@ static bool has_word(std::string_view text, std::string_view word)
     {
         size_t after = at + word.size();
         bool is_start = at == 0 || text[at - 1] == ' ' || text[at - 1] == ':';
-        bool is_end = after == text.size() || text[after] == ' ' || text[after] == ':' ||
-            text[after] == '[';
+        bool is_end =
+            after == text.size() || text[after] == ' ' || text[after] == ':' || text[after] == '[';
         if (is_start && is_end)
         {
             return true;

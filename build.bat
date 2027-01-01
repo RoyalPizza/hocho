@@ -53,6 +53,9 @@ cl %COMMON% /W0 /D_CRT_SECURE_NO_WARNINGS %TOML%\tomlc17.c
 if errorlevel 1 exit /b 1
 cl %COMMON% %OURS% src\*.cpp
 if errorlevel 1 exit /b 1
+rem A running exe can't be overwritten, but it can be renamed: Hocho can build itself
+if exist bin\hocho.old.exe del /q bin\hocho.old.exe >nul 2>nul
+if exist bin\hocho.exe move /y bin\hocho.exe bin\hocho.old.exe >nul 2>nul
 rc /nologo /fo %OBJ%\hocho.res src\hocho.rc
 if errorlevel 1 exit /b 1
 link /nologo %LINKCFG% /SUBSYSTEM:WINDOWS /OUT:bin\hocho.exe /PDB:bin\hocho.pdb ^

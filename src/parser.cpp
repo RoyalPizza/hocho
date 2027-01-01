@@ -39,8 +39,8 @@ struct Parser
 
 static void tokenize(Parser& parser);
 static void handle_directive(Parser& parser, std::string_view line, int line_start,
-    int line_number, const std::vector<Token>& tokens, size_t first, std::vector<Branch>& branches,
-    int& depth);
+                             int line_number, const std::vector<Token>& tokens, size_t first,
+                             std::vector<Branch>& branches, int& depth);
 static void end_branch(Parser& parser, Branch& branch, int& depth);
 static std::string_view token_text(const Parser& parser, int i);
 static bool is(const Parser& parser, int i, std::string_view text);
@@ -58,15 +58,15 @@ static void parse_using(Parser& parser, int parent);
 static bool parse_type(Parser& parser, int start, int keyword, int parent, bool is_typedef);
 static void parse_enum_members(Parser& parser, int enum_index);
 static void parse_declarators(Parser& parser, int start, int parent, PoolText type,
-    PoolText element, bool is_typedef);
+                              PoolText element, bool is_typedef);
 static void parse_general(Parser& parser, int start, int parent, std::string_view type_name,
-    bool is_typedef);
+                          bool is_typedef);
 static void parse_function(Parser& parser, int start, int name, int open, int parent);
 static int add_symbol(Parser& parser, SymbolKind kind, int name, int start, int parent);
 static PoolText add_text(Parser& parser, std::string_view text);
 static std::string join_tokens(const Parser& parser, int start, int end);
 static void read_type(const Parser& parser, int start, int end, std::string_view& type,
-    std::string_view& element);
+                      std::string_view& element);
 static bool is_attribute(std::string_view word);
 static int qualifier_start(const Parser& parser, int name);
 static std::string_view qualifier(const Parser& parser, int name);
@@ -74,7 +74,7 @@ static void set_body(Parser& parser, int symbol, int open, int end);
 static int parse_local(const Parser& parser, int start, std::vector<Local>& locals);
 static void parse_parameters(const Parser& parser, int open, std::vector<Local>& locals);
 static void add_local(const Parser& parser, int type_start, int type_end, int name,
-    std::vector<Local>& locals);
+                      std::vector<Local>& locals);
 
 void parser_parse(std::string_view text, FileSymbols& file)
 {
@@ -143,9 +143,10 @@ void parser_locals(std::string_view text, std::vector<Local>& locals)
         else if (token == "(")
         {
             // for (int i = 0; ...) and if (Thing* thing = ...)
-            is_statement_start = i > 0 && (is(parser, i - 1, "for") || is(parser, i - 1, "if") ||
-                is(parser, i - 1, "while") || is(parser, i - 1, "switch") ||
-                is(parser, i - 1, "catch"));
+            is_statement_start =
+                i > 0 && (is(parser, i - 1, "for") || is(parser, i - 1, "if") ||
+                          is(parser, i - 1, "while") || is(parser, i - 1, "switch") ||
+                          is(parser, i - 1, "catch"));
         }
         else if (token == ")")
         {
@@ -199,7 +200,7 @@ static void tokenize(Parser& parser)
             if (token.kind == TokenKind::DIRECTIVE)
             {
                 handle_directive(parser, line, (int)position, line_number, line_tokens, i,
-                    branches, depth);
+                                 branches, depth);
             }
             if (token.kind == TokenKind::COMMENT || token.is_in_directive)
             {
@@ -210,8 +211,8 @@ static void tokenize(Parser& parser)
                 char c = line[token.start];
                 depth += c == '{' ? 1 : c == '}' ? -1 : 0;
             }
-            parser.tokens.push_back({ (int)position + token.start, token.len, line_number,
-                token.start, token.kind });
+            parser.tokens.push_back(
+                { (int)position + token.start, token.len, line_number, token.start, token.kind });
         }
         position = end + 1;
         line_number++;
@@ -219,8 +220,8 @@ static void tokenize(Parser& parser)
 }
 
 static void handle_directive(Parser& parser, std::string_view line, int line_start,
-    int line_number, const std::vector<Token>& tokens, size_t first, std::vector<Branch>& branches,
-    int& depth)
+                             int line_number, const std::vector<Token>& tokens, size_t first,
+                             std::vector<Branch>& branches, int& depth)
 {
     std::string_view word = line.substr(tokens[first].start, (size_t)tokens[first].len);
     size_t letter = word.find_first_not_of("# \t");
@@ -235,8 +236,8 @@ static void handle_directive(Parser& parser, std::string_view line, int line_sta
         symbol.name = add_text(parser, line.substr(name.start, (size_t)name.len));
         size_t last = line.find_last_not_of(" \t\r\\");
         size_t from = (size_t)tokens[first].start;
-        symbol.signature = add_text(parser,
-            line.substr(from, std::min(last + 1 - from, (size_t)MAX_SIGNATURE)));
+        symbol.signature =
+            add_text(parser, line.substr(from, std::min(last + 1 - from, (size_t)MAX_SIGNATURE)));
         symbol.line = line_number;
         symbol.first_line = line_number;
         symbol.last_line = line_number;
@@ -252,11 +253,11 @@ static void handle_directive(Parser& parser, std::string_view line, int line_sta
         branch.token_count = token_count(parser);
         branch.depth = depth;
         branch.is_off = word == "if" && has_next && tokens.size() == first + 2 &&
-            line.substr(tokens[first + 1].start, (size_t)tokens[first + 1].len) == "0";
+                        line.substr(tokens[first + 1].start, (size_t)tokens[first + 1].len) == "0";
         branches.push_back(branch);
     }
-    else if (!branches.empty() && (word == "else" || word == "elif" || word == "elifdef" ||
-        word == "elifndef"))
+    else if (!branches.empty() &&
+             (word == "else" || word == "elif" || word == "elifdef" || word == "elifndef"))
     {
         end_branch(parser, branches.back(), depth);
     }
@@ -272,8 +273,7 @@ static void handle_directive(Parser& parser, std::string_view line, int line_sta
 static void end_branch(Parser& parser, Branch& branch, int& depth)
 {
     int delta = depth - branch.depth;
-    bool is_kept = !branch.is_off &&
-        (branch.is_first || (delta == 0 && branch.first_delta == 0));
+    bool is_kept = !branch.is_off && (branch.is_first || (delta == 0 && branch.first_delta == 0));
     if (!is_kept)
     {
         parser.tokens.resize((size_t)branch.token_count);
@@ -307,7 +307,7 @@ static bool is(const Parser& parser, int i, std::string_view text)
 static bool is_word(const Parser& parser, int i)
 {
     return i >= 0 && i < token_count(parser) &&
-        (parser.tokens[i].kind == TokenKind::IDENTIFIER ||
+           (parser.tokens[i].kind == TokenKind::IDENTIFIER ||
             parser.tokens[i].kind == TokenKind::TYPE_KEYWORD);
 }
 
@@ -532,7 +532,7 @@ static void parse_declaration(Parser& parser, int parent, std::string_view type_
     if (token == "public" || token == "private" || token == "protected")
     {
         while (parser.i < token_count(parser) && !is(parser, parser.i, ":") &&
-            parser.i < start + 3)
+               parser.i < start + 3)
         {
             parser.i++;
         }
@@ -570,7 +570,7 @@ static void parse_namespace(Parser& parser, int parent)
     parser.i += is(parser, start, "inline") ? 2 : 1;
     int scope = parent;
     while (is_name(parser, parser.i) || is(parser, parser.i, "::") ||
-        is(parser, parser.i, "inline"))
+           is(parser, parser.i, "inline"))
     {
         if (is_name(parser, parser.i) && !is(parser, parser.i + 1, "="))
         {
@@ -600,8 +600,8 @@ static void parse_using(Parser& parser, int parent)
         read_type(parser, start + 3, end - 1, type, element);
         parser.file->symbols[index].type = add_text(parser, type);
         parser.file->symbols[index].element = add_text(parser, element);
-        parser.file->symbols[index].signature = add_text(parser,
-            join_tokens(parser, start, end - 1));
+        parser.file->symbols[index].signature =
+            add_text(parser, join_tokens(parser, start, end - 1));
     }
     parser.i = end;
 }
@@ -635,7 +635,7 @@ static bool parse_type(Parser& parser, int start, int keyword, int parent, bool 
             // Base classes, or what an enum is stored as
             int base_end = i + 1;
             while (base_end < count && !is(parser, base_end, "{") && !is(parser, base_end, ";") &&
-                !is(parser, base_end, "}"))
+                   !is(parser, base_end, "}"))
             {
                 if (base < 0 && is_name(parser, base_end) && !is(parser, base_end + 1, "::"))
                 {
@@ -666,10 +666,10 @@ static bool parse_type(Parser& parser, int start, int keyword, int parent, bool 
         !is(parser, name - 1, "*") && name <= keyword + 3)
     {
         // struct Foo; but not struct Foo foo; (one name more, and no macro in capitals)
-        bool is_variable = name > keyword + 1 && is_name(parser, name - 1) &&
-            !is(parser, keyword + 1, "class") &&
+        bool is_variable =
+            name > keyword + 1 && is_name(parser, name - 1) && !is(parser, keyword + 1, "class") &&
             std::any_of(token_text(parser, name - 1).begin(), token_text(parser, name - 1).end(),
-                lexer_is_name) &&
+                        lexer_is_name) &&
             token_text(parser, name - 1).find_first_of("abcdefghijklmnopqrstuvwxyz") !=
                 std::string_view::npos;
         if (is_variable)
@@ -712,9 +712,9 @@ static bool parse_type(Parser& parser, int start, int keyword, int parent, bool 
         {
             parser.file->symbols[index].type = add_text(parser, token_text(parser, base));
         }
-        parser.file->symbols[index].signature = add_text(parser,
-            std::string(token_text(parser, keyword)) + " " +
-                std::string(token_text(parser, name)));
+        parser.file->symbols[index].signature =
+            add_text(parser, std::string(token_text(parser, keyword)) + " " +
+                                 std::string(token_text(parser, name)));
     }
 
     parser.i = open + 1;
@@ -737,8 +737,8 @@ static bool parse_type(Parser& parser, int start, int keyword, int parent, bool 
     if (is_word(parser, parser.i) || is(parser, parser.i, "*") || is(parser, parser.i, "&"))
     {
         // Without a ';' the next line would be taken for a variable: it must be on this one
-        bool is_same_line = parser.i > 0 &&
-            parser.tokens[parser.i].line == parser.tokens[parser.i - 1].line;
+        bool is_same_line =
+            parser.i > 0 && parser.tokens[parser.i].line == parser.tokens[parser.i - 1].line;
         if (is_same_line)
         {
             parse_declarators(parser, start, parent, type, PoolText{}, is_typedef);
@@ -763,7 +763,7 @@ static void parse_enum_members(Parser& parser, int enum_index)
             }
             int end = i + 1;
             while (end < token_count(parser) && !is(parser, end, ",") && !is(parser, end, "}") &&
-                parser.tokens[end].line == parser.tokens[i].line)
+                   parser.tokens[end].line == parser.tokens[i].line)
             {
                 end++;
             }
@@ -781,13 +781,12 @@ static void parse_enum_members(Parser& parser, int enum_index)
 
 // Read the names of variables or typedefs up to the ';', when their type is already known.
 static void parse_declarators(Parser& parser, int start, int parent, PoolText type,
-    PoolText element, bool is_typedef)
+                              PoolText element, bool is_typedef)
 {
-    bool is_in_struct = parent >= 0 &&
-        parser.file->symbols[parent].kind == SymbolKind::STRUCT;
-    SymbolKind kind = is_typedef ? SymbolKind::TYPEDEF
-        : is_in_struct           ? SymbolKind::MEMBER
-                                 : SymbolKind::VARIABLE;
+    bool is_in_struct = parent >= 0 && parser.file->symbols[parent].kind == SymbolKind::STRUCT;
+    SymbolKind kind = is_typedef     ? SymbolKind::TYPEDEF
+                      : is_in_struct ? SymbolKind::MEMBER
+                                     : SymbolKind::VARIABLE;
     bool is_expected = true;
     int count = token_count(parser);
     while (parser.i < count)
@@ -844,7 +843,7 @@ static void parse_declarators(Parser& parser, int start, int parent, PoolText ty
 
 // Read a function or variables: everything that isn't clear from its first word.
 static void parse_general(Parser& parser, int start, int parent, std::string_view type_name,
-    bool is_typedef)
+                          bool is_typedef)
 {
     int count = token_count(parser);
     int i = start;
@@ -861,7 +860,7 @@ static void parse_general(Parser& parser, int start, int parent, std::string_vie
                 open += 2;
             }
             while (open < count && !is(parser, open, "(") && !is(parser, open, ";") &&
-                !is(parser, open, "}"))
+                   !is(parser, open, "}"))
             {
                 open++;
             }
@@ -896,18 +895,18 @@ static void parse_general(Parser& parser, int start, int parent, std::string_vie
                 bool is_pointer = pointer > i + 1 || is_typedef;
                 if (pointer >= 0 && is_pointer)
                 {
-                    bool is_member = parent >= 0 &&
-                        parser.file->symbols[parent].kind == SymbolKind::STRUCT;
-                    SymbolKind kind = is_typedef ? SymbolKind::TYPEDEF
-                        : is_member              ? SymbolKind::MEMBER
-                                                 : SymbolKind::VARIABLE;
+                    bool is_member =
+                        parent >= 0 && parser.file->symbols[parent].kind == SymbolKind::STRUCT;
+                    SymbolKind kind = is_typedef  ? SymbolKind::TYPEDEF
+                                      : is_member ? SymbolKind::MEMBER
+                                                  : SymbolKind::VARIABLE;
                     int index = add_symbol(parser, kind, pointer, start, parent);
                     std::string_view type;
                     std::string_view element;
                     read_type(parser, start, i, type, element);
                     parser.file->symbols[index].type = add_text(parser, type);
-                    parser.file->symbols[index].signature = add_text(parser,
-                        join_tokens(parser, start, skip_brackets(parser, end)));
+                    parser.file->symbols[index].signature =
+                        add_text(parser, join_tokens(parser, start, skip_brackets(parser, end)));
                     parser.i = skip_statement(parser, end);
                     return;
                 }
@@ -920,14 +919,14 @@ static void parse_general(Parser& parser, int start, int parent, std::string_vie
 
             std::string_view first = token_text(parser, i + 1);
             bool is_value = i + 1 < count && end > i + 2 &&
-                (parser.tokens[i + 1].kind == TokenKind::NUMBER ||
-                    parser.tokens[i + 1].kind == TokenKind::STRING ||
-                    parser.tokens[i + 1].kind == TokenKind::CHARACTER || first == "&" ||
-                    first == "-");
+                            (parser.tokens[i + 1].kind == TokenKind::NUMBER ||
+                             parser.tokens[i + 1].kind == TokenKind::STRING ||
+                             parser.tokens[i + 1].kind == TokenKind::CHARACTER || first == "&" ||
+                             first == "-");
             bool has_type = qualifier_start(parser, name) > start;
             bool is_constructor = token_text(parser, name) == type_name ||
-                is(parser, name - 1, "~") ||
-                token_text(parser, name) == qualifier(parser, name);
+                                  is(parser, name - 1, "~") ||
+                                  token_text(parser, name) == qualifier(parser, name);
             if (is_typedef && has_type)
             {
                 break; // typedef int Function(int);
@@ -1065,11 +1064,11 @@ static void parse_function(Parser& parser, int start, int name, int open, int pa
             while (i < count && !is(parser, i, ";") && !is(parser, i, "}"))
             {
                 while (i < count && !is(parser, i, "(") && !is(parser, i, "{") &&
-                    !is(parser, i, ";") && !is(parser, i, "}"))
+                       !is(parser, i, ";") && !is(parser, i, "}"))
                 {
                     i = is(parser, i, "<") ? std::max(i + 1, skip_angles(parser, i)) : i + 1;
                 }
-                i = is(parser, i, "(") ? std::max(i + 1, skip_brackets(parser, i))
+                i = is(parser, i, "(")   ? std::max(i + 1, skip_brackets(parser, i))
                     : is(parser, i, "{") ? skip_body(parser, i)
                                          : i;
                 if (!is(parser, i, ","))
@@ -1124,8 +1123,8 @@ static std::string join_tokens(const Parser& parser, int start, int end)
     for (int i = start; i < end && text.size() < (size_t)MAX_SIGNATURE; i++)
     {
         const ParseToken& token = parser.tokens[i];
-        bool has_space = i > start &&
-            parser.tokens[i - 1].start + parser.tokens[i - 1].len < token.start;
+        bool has_space =
+            i > start && parser.tokens[i - 1].start + parser.tokens[i - 1].len < token.start;
         bool is_after_bracket = !text.empty() && text.back() == '(';
         if (has_space && !is_after_bracket && !is(parser, i, ")"))
         {
@@ -1139,7 +1138,7 @@ static std::string join_tokens(const Parser& parser, int start, int end)
 // Find the name of a type among the words before a variable: the last one outside <>, and the
 // last one inside.
 static void read_type(const Parser& parser, int start, int end, std::string_view& type,
-    std::string_view& element)
+                      std::string_view& element)
 {
     int depth = 0;
     for (int i = start; i < end; i++)
@@ -1172,9 +1171,9 @@ static void read_type(const Parser& parser, int start, int end, std::string_view
 static bool is_attribute(std::string_view word)
 {
     return word == "__declspec" || word == "__attribute__" || word == "alignas" ||
-        word == "decltype" || word == "explicit" || word == "noexcept" || word == "requires" ||
-        word == "CALLBACK" || word == "WINAPI" || word == "APIENTRY" || word == "__stdcall" ||
-        word == "__cdecl" || word == "STDMETHODCALLTYPE";
+           word == "decltype" || word == "explicit" || word == "noexcept" || word == "requires" ||
+           word == "CALLBACK" || word == "WINAPI" || word == "APIENTRY" || word == "__stdcall" ||
+           word == "__cdecl" || word == "STDMETHODCALLTYPE";
 }
 
 // Where a name with its Struct:: before it starts.
@@ -1239,8 +1238,8 @@ static void set_body(Parser& parser, int symbol, int open, int end)
     if (!is(parser, end - 1, "}"))
     {
         // Not closed yet: what is being typed below still belongs to it
-        target.body_end = end < token_count(parser) ? parser.tokens[end].start
-                                                    : (int)parser.text.size();
+        target.body_end =
+            end < token_count(parser) ? parser.tokens[end].start : (int)parser.text.size();
     }
 }
 
@@ -1253,9 +1252,9 @@ static int parse_local(const Parser& parser, int start, std::vector<Local>& loca
 {
     int i = start;
     while (is(parser, i, "const") || is(parser, i, "static") || is(parser, i, "constexpr") ||
-        is(parser, i, "volatile") || is(parser, i, "struct") || is(parser, i, "enum") ||
-        is(parser, i, "class") || is(parser, i, "typename") || is(parser, i, "register") ||
-        is(parser, i, "thread_local"))
+           is(parser, i, "volatile") || is(parser, i, "struct") || is(parser, i, "enum") ||
+           is(parser, i, "class") || is(parser, i, "typename") || is(parser, i, "register") ||
+           is(parser, i, "thread_local"))
     {
         i++;
     }
@@ -1330,7 +1329,8 @@ static int parse_local(const Parser& parser, int start, std::vector<Local>& loca
         i++;
         std::string_view next = token_text(parser, i);
         bool is_declaration = next == "=" || next == ";" || next == "," || next == "[" ||
-            next == "{" || next == "(" || next == ":" || next == ")" || next.empty();
+                              next == "{" || next == "(" || next == ":" || next == ")" ||
+                              next.empty();
         if (!is_declaration || (next.empty() && name == token_count(parser) - 1 && !is_any))
         {
             return is_any ? name : start;
@@ -1354,7 +1354,7 @@ static int parse_local(const Parser& parser, int start, std::vector<Local>& loca
         // To the ',' before the next name, or the end
         int value = i;
         while (i < token_count(parser) && !is(parser, i, ",") && !is(parser, i, ";") &&
-            !is(parser, i, ")") && !is(parser, i, "}"))
+               !is(parser, i, ")") && !is(parser, i, "}"))
         {
             if (is(parser, i, "(") || is(parser, i, "["))
             {
@@ -1431,7 +1431,7 @@ static void parse_parameters(const Parser& parser, int open, std::vector<Local>&
 }
 
 static void add_local(const Parser& parser, int type_start, int type_end, int name,
-    std::vector<Local>& locals)
+                      std::vector<Local>& locals)
 {
     std::string_view type;
     std::string_view element;

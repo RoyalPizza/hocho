@@ -19,7 +19,7 @@ static bool is_match(const char* text, std::string_view needle, bool is_case_sen
 static const char* next_candidate(const char* from, const char* end, char lower, char upper);
 
 void search_find(std::string_view text, std::string_view needle, const SearchOptions& options,
-    int max_count, std::vector<int>& positions)
+                 int max_count, std::vector<int>& positions)
 {
     positions.clear();
     if (needle.empty() || needle.size() > text.size())
@@ -39,7 +39,7 @@ void search_find(std::string_view text, std::string_view needle, const SearchOpt
             size_t start = (size_t)(at - begin);
             size_t after = start + needle.size();
             is_found = (start == 0 || !lexer_is_name(text[start - 1])) &&
-                (after == text.size() || !lexer_is_name(text[after]));
+                       (after == text.size() || !lexer_is_name(text[after]));
         }
         if (is_found)
         {
@@ -79,10 +79,12 @@ int search_score_path(std::string_view path, std::string_view typed)
                 i++;
                 continue;
             }
-            bool is_word_start = i == 0 || !lexer_is_name(path[i - 1]) || path[i - 1] == '_' ||
+            bool is_word_start =
+                i == 0 || !lexer_is_name(path[i - 1]) || path[i - 1] == '_' ||
                 (path[i] >= 'A' && path[i] <= 'Z' && path[i - 1] >= 'a' && path[i - 1] <= 'z');
             score += SCORE_LETTER + (is_together ? SCORE_TOGETHER : 0) +
-                (is_word_start ? SCORE_WORD_START : 0) + (i >= name_start ? SCORE_IN_NAME : 0);
+                     (is_word_start ? SCORE_WORD_START : 0) +
+                     (i >= name_start ? SCORE_IN_NAME : 0);
             is_together = true;
             matched++;
             i++;
@@ -94,8 +96,8 @@ int search_score_path(std::string_view path, std::string_view typed)
         if (name.size() >= typed.size() && is_match(name.data(), typed, false))
         {
             score += SCORE_NAME_START;
-            score += base.size() == typed.size() || name.size() == typed.size() ? SCORE_WHOLE_NAME
-                                                                                : 0;
+            score +=
+                base.size() == typed.size() || name.size() == typed.size() ? SCORE_WHOLE_NAME : 0;
         }
         return score * 64 - (int)std::min(path.size(), (size_t)63); // shorter paths first
     }
@@ -103,7 +105,7 @@ int search_score_path(std::string_view path, std::string_view typed)
 }
 
 void search_hits(std::string_view text, const std::vector<int>& positions, int len,
-    std::vector<SearchHit>& hits)
+                 std::vector<SearchHit>& hits)
 {
     int line = 0;
     size_t line_start = 0;

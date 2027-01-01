@@ -41,10 +41,10 @@ struct Document
     std::vector<LexState> line_states; // how each line starts
     int valid_states = 1;              // how many of them are right
 
-    FileSymbols symbols; // from the last parse, its places moved along with edits since
-    int parsed_version = -1;    // of the buffer, when symbols was made
-    bool is_parsing = false;    // the text was sent off to be parsed
-    std::vector<Fold> folds;    // by first line
+    FileSymbols symbols;     // from the last parse, its places moved along with edits since
+    int parsed_version = -1; // of the buffer, when symbols was made
+    bool is_parsing = false; // the text was sent off to be parsed
+    std::vector<Fold> folds; // by first line
     std::vector<Diagnostic> diagnostics;
 
     uint64_t write_time = 0;         // of the file when last read or written

@@ -46,7 +46,7 @@ void symbol_index_clear(SymbolIndex& index);
 
 // Put in a file's symbols, replacing what it had before.
 void symbol_index_set_file(SymbolIndex& index, const std::string& path, uint64_t write_time,
-    FileSymbols&& symbols);
+                           FileSymbols&& symbols);
 
 // Take a file's symbols out, for one that was deleted.
 void symbol_index_remove_file(SymbolIndex& index, const std::string& path);
@@ -59,7 +59,7 @@ const std::vector<SymbolRef>* symbol_index_find(const SymbolIndex& index, std::s
 
 // The names that start with prefix, in any case, as numbers into index.names.
 void symbol_index_with_prefix(const SymbolIndex& index, std::string_view prefix,
-    std::vector<int>& names);
+                              std::vector<int>& names);
 
 const Symbol& symbol_index_symbol(const SymbolIndex& index, SymbolRef ref);
 std::string_view symbol_index_text(const SymbolIndex& index, SymbolRef ref, PoolText text);
