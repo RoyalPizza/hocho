@@ -196,10 +196,18 @@ void app_handle_requests(AppState& state)
                 start_search(state);
                 break;
             case RequestKind::GO_TO_DEFINITION:
-                go_to_definition(state, request.offset);
+                // Unless something else was opened since the click
+                if (app_active_document(state) != nullptr &&
+                    app_active_document(state)->id == request.view)
+                {
+                    go_to_definition(state, request.offset);
+                }
                 break;
             case RequestKind::OPEN_INCLUDE:
-                open_include(state, request.path);
+                if (app_active_document(state) != nullptr)
+                {
+                    open_include(state, request.path);
+                }
                 break;
             case RequestKind::GO_BACK:
                 go_back(state);

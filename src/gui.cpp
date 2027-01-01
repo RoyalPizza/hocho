@@ -768,7 +768,9 @@ static void draw_pane(AppState& state, int index)
     }
     if (result.is_definition_wanted)
     {
-        push_request(state, RequestKind::GO_TO_DEFINITION).offset = result.definition_offset;
+        Request& request = push_request(state, RequestKind::GO_TO_DEFINITION);
+        request.offset = result.definition_offset;
+        request.view = document.id;
     }
     if (result.is_include_wanted)
     {
@@ -820,7 +822,9 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
     ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(scaled(6.0f), scaled(6.0f)));
     ImGui::BeginChild("##find", ImVec2(0.0f, 0.0f),
                       ImGuiChildFlags_AlwaysUseWindowPadding | ImGuiChildFlags_AutoResizeY);
-    float field = scaled(280.0f);
+    // In a narrow split the fields give way, not the buttons
+    float field = std::clamp(ImGui::GetContentRegionAvail().x - scaled(250.0f), scaled(70.0f),
+                             scaled(280.0f));
 
     if (find.is_focus_wanted)
     {
@@ -853,12 +857,12 @@ static void draw_find_bar(AppState& state, CodeView& view, Document& document)
         find.is_focus_wanted = true;
     }
     ImGui::SameLine();
-    if (ImGui::Button("Previous"))
+    if (ImGui::ArrowButton("##previous", ImGuiDir_Up))
     {
         go_to_match(find, view, document, -1, false);
     }
     ImGui::SameLine();
-    if (ImGui::Button("Next"))
+    if (ImGui::ArrowButton("##next", ImGuiDir_Down))
     {
         go_to_match(find, view, document, 1, false);
     }

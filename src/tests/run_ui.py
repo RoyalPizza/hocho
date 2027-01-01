@@ -5,6 +5,8 @@
 Each script gets its own copy of ui/project and its own settings. {project} in a script is
 that copy. Pictures taken with "shot {shots}/x.bmp" end up in obj/ui/shots. The commands are
 described in src/driver.hpp.
+
+    python src/tests/run_ui.py --asan --monkeys 10 30     random input with seeds 10 to 29
 """
 import pathlib
 import shutil
@@ -44,6 +46,14 @@ def main() -> int:
     names = [n for n in sys.argv[1:] if not n.startswith("--")]
     scripts = [s for s in sorted(SCRIPTS.glob("*.txt")) if not names or s.stem in names]
     shutil.rmtree(OUTPUT, ignore_errors=True)
+    if "--monkeys" in sys.argv:
+        first, last = names[-2:]
+        text = (SCRIPTS / "monkey1.txt").read_text(encoding="utf-8")
+        (OUTPUT / "monkeys").mkdir(parents=True)
+        scripts = [OUTPUT / "monkeys" / f"seed{seed}.txt" for seed in range(int(first), int(last))]
+        for script in scripts:
+            seed = script.stem[4:]
+            script.write_text(text.replace("3000 1", f"3000 {seed}"), encoding="utf-8")
     (OUTPUT / "shots").mkdir(parents=True, exist_ok=True)
     with ThreadPoolExecutor(max_workers=3) as pool:
         results = list(pool.map(run, scripts))

@@ -34,7 +34,7 @@ enum class RequestKind
     BUILD,      // run the current command, or command number view
     STOP_BUILD,
     SEARCH_PROJECT,
-    GO_TO_DEFINITION, // offset in the active view
+    GO_TO_DEFINITION, // offset, in the document with the id in view
     OPEN_INCLUDE,     // path as written
     GO_BACK,
     RELOAD_THEIRS, // view: document id

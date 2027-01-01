@@ -261,6 +261,15 @@ static void run_line(AppState& state, const std::string& line)
         request.line = atoi(rest.c_str()) - 1;
         state.requests.push_back(request);
     }
+    else if (command == "close" || command == "split")
+    {
+        Request request;
+        request.kind = command == "close" ? RequestKind::CLOSE_VIEW : RequestKind::SPLIT;
+        request.pane = state.active_pane;
+        request.view = state.panes[(size_t)state.active_pane].active;
+        request.is_confirmed = true;
+        state.requests.push_back(request);
+    }
     else if (command == "repeat")
     {
         std::string count;
@@ -472,6 +481,19 @@ static void play_monkey(AppState& state)
                                       ">",
                                       "\\",
                                       "a\tb" };
+    // Random input soon deletes everything: put something back to work on
+    constexpr const char* SAMPLE =
+        "struct Player\n{\n    int health;\n    Player* next;\n};\n\n"
+        "// \xE5\x90\x8D\nvoid hurt(Player& player, int amount)\n{\n"
+        "\tif (amount > 0)\n    {\n        player.health -= amount; /* x */\n"
+        "    }\n}\n";
+    Document* document = app_active_document(state);
+    if (document != nullptr && text_buffer_line_count(document->buffer) < 8)
+    {
+        ImGui::SetClipboardText(SAMPLE);
+        press("ctrl+v");
+        return;
+    }
     int dice = rand() % 100;
     if (dice < 45)
     {

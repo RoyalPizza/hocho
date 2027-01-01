@@ -1,6 +1,6 @@
 """Time Hocho on large files and projects, in the real window. Uses bin/hocho.exe: build release.
 
-    python src/tests/bench.py [name...]      all scenarios in src/tests/bench, or only these
+    python src/tests/bench.py [name...]      all scenarios in src/tests/bench, or those starting so
 
 One at a time and at low priority, so other work on the PC goes on. The test data is made once,
 in obj/bench. Results are compared with the last saved ones; --save keeps the new ones.
@@ -84,6 +84,9 @@ def run(script: pathlib.Path) -> tuple[bool, str]:
         if "{copy}/" + name in script.read_text("utf-8"):
             shutil.copy(DATA / name, folder / name)
     text = script.read_text("utf-8").replace("{data}", str(DATA)).replace("{copy}", str(folder))
+    if "{ui}" in text:
+        shutil.copytree(ROOT / "src" / "tests" / "ui" / "project", folder / "ui")
+        text = text.replace("{ui}", str(folder / "ui"))
     text = text.replace("{shots}", str(folder))
     (folder / "script.txt").write_text(text, "utf-8")
     report = folder / "report.txt"
@@ -104,7 +107,7 @@ def main() -> int:
     is_ok = True
     print(f"{'ms per key press':44}{'typical':>9}{'95%':>9}{'longest':>9}{'frame':>9}   typical before")
     for script in sorted(SCRIPTS.glob("*.txt")):
-        if names and script.stem not in names:
+        if names and not any(script.stem.startswith(n) for n in names):
             continue
         is_passed, report = run(script)
         is_ok = is_ok and is_passed

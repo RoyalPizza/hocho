@@ -1,0 +1,400 @@
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 1
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 2
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 3
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 4
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 5
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 6
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 7
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 8
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 9
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 10
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 11
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 12
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 13
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 14
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 15
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+open {data}/files1000/files1000.hocho
+settle
+open {ui}/game.hocho
+settle
+memory round 16

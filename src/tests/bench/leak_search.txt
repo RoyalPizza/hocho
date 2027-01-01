@@ -1,0 +1,202 @@
+open {data}/files1000/files1000.hocho
+settle
+key ctrl+shift+f
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+key escape
+settle
+memory round 1
+key ctrl+shift+f
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+key escape
+settle
+memory round 2
+key ctrl+shift+f
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+key escape
+settle
+memory round 3
+key ctrl+shift+f
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+key escape
+settle
+memory round 4
+key ctrl+shift+f
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+type delta
+settle
+key ctrl+a
+key escape
+settle
+memory round 5

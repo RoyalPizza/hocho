@@ -1,0 +1,1137 @@
+open {data}/files1000/files1000.hocho
+settle
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+settle
+memory round 1
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+settle
+memory round 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+settle
+memory round 3
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+settle
+memory round 4
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+open {copy}/tenthousand.cpp
+wait 2
+split
+wait 2
+type int a;
+close
+wait 2
+close
+wait 2
+settle
+memory round 5

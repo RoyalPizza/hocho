@@ -1,0 +1,25 @@
+open {data}/files1000/files1000.hocho
+settle
+open {copy}/tenthousand.cpp
+settle
+key ctrl+end
+repeat 60 type player_ = (1, 2);
+repeat 400 key ctrl+z
+settle
+memory round 1
+repeat 60 type player_ = (1, 2);
+repeat 400 key ctrl+z
+settle
+memory round 2
+repeat 60 type player_ = (1, 2);
+repeat 400 key ctrl+z
+settle
+memory round 3
+repeat 60 type player_ = (1, 2);
+repeat 400 key ctrl+z
+settle
+memory round 4
+repeat 60 type player_ = (1, 2);
+repeat 400 key ctrl+z
+settle
+memory round 5

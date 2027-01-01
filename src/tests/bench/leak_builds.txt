@@ -1,0 +1,134 @@
+open {ui}/game.hocho
+settle
+open {ui}/src/main.cpp
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+settle
+memory round 1
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+settle
+memory round 2
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+settle
+memory round 3
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+settle
+memory round 4
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+key f12
+settle
+settle
+memory round 5
