@@ -37,6 +37,7 @@ struct Symbol
 {
     SymbolKind kind = SymbolKind::VARIABLE;
     bool is_definition = true; // false for a prototype or forward declaration
+    bool is_array = false;     // declared with [] behind the name
     int parent = -1;           // the struct, enum or namespace around it, in the same file
     PoolText name;
     uint32_t name_hash = 0;
@@ -79,6 +80,8 @@ struct Local
     std::string signature;
     std::string initializer; // what follows '=', or what a range-based for goes over
     bool is_range = false;
+    bool is_array = false;
+    int binding = -1; // its place in auto [a, b], or -1
     int position = 0; // of the name, in the text given to parser_locals
 };
 

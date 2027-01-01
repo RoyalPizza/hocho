@@ -2,6 +2,8 @@
 #include "lexer.hpp"
 #include "log.hpp"
 #include "parser.hpp"
+#include "resolver.hpp"
+#include "symbol_index.hpp"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -15,13 +17,16 @@
 
 // hocho_parse [--list] <folder or file>...   what the parser finds, and how fast
 // hocho_parse --fuzz <folder>...             feeds it cut and damaged files; must not crash
+// hocho_parse --members <folder>...          how many a.b and a->b autocomplete would have known
 
+constexpr int MEMBER_STEP = 3;  // check every third
 constexpr int FUZZ_ROUNDS = 12; // per file
 constexpr const char* KIND_NAMES[] = { "namespace", "struct",   "enum",   "enum member", "typedef",
                                        "function",  "variable", "member", "macro" };
 constexpr int KIND_COUNT = 9;
 
 static double now_ms();
+static void check_members(const std::vector<FileEntry>& entries);
 static void list_symbols(const std::string& path, const FileSymbols& file);
 static void fuzz(const std::string& text, FileSymbols& file);
 
@@ -29,12 +34,17 @@ int main(int argc, char** argv)
 {
     bool is_list = false;
     bool is_fuzz = false;
+    bool is_members = false;
     std::vector<FileEntry> entries;
     for (int i = 1; i < argc; i++)
     {
         if (strcmp(argv[i], "--list") == 0)
         {
             is_list = true;
+        }
+        else if (strcmp(argv[i], "--members") == 0)
+        {
+            is_members = true;
         }
         else if (strcmp(argv[i], "--fuzz") == 0)
         {
@@ -44,6 +54,12 @@ int main(int argc, char** argv)
         {
             entries.push_back({ argv[i], 0 });
         }
+    }
+
+    if (is_members)
+    {
+        check_members(entries);
+        return 0;
     }
 
     long long bytes = 0;
@@ -99,6 +115,86 @@ int main(int argc, char** argv)
         log_output("%8d %s", counts[i], KIND_NAMES[i]);
     }
     return 0;
+}
+
+// For members in the code, ask for suggestions as if typing had just reached them.
+static void check_members(const std::vector<FileEntry>& entries)
+{
+    SymbolIndex index;
+    for (const FileEntry& entry : entries)
+    {
+        std::string text;
+        FileSymbols file;
+        files_read(entry.path, text);
+        text.erase(std::remove(text.begin(), text.end(), '\r'), text.end());
+        parser_parse(text, file);
+        symbol_index_set_file(index, entry.path, 1, std::move(file));
+    }
+
+    int known = 0;
+    int unknown = 0;
+    double time = 0.0;
+    double longest = 0.0;
+    std::string scratch;
+    std::vector<Token> tokens;
+    for (const FileEntry& entry : entries)
+    {
+        std::string content;
+        files_read(entry.path, content);
+        content.erase(std::remove(content.begin(), content.end(), '\r'), content.end());
+        TextBuffer buffer;
+        text_buffer_load(buffer, content);
+        LexState state;
+        int seen = 0;
+        for (int line = 0; line < text_buffer_line_count(buffer); line++)
+        {
+            tokens.clear();
+            std::string text(text_buffer_line(buffer, line, scratch));
+            state = lexer_line(text, state, tokens);
+            for (size_t i = 2; i < tokens.size(); i++)
+            {
+                std::string_view before = std::string_view(text).substr(
+                    (size_t)tokens[i - 1].start, (size_t)tokens[i - 1].len);
+                bool is_member = tokens[i].kind == TokenKind::IDENTIFIER &&
+                                 !tokens[i].is_in_directive && (before == "." || before == "->") &&
+                                 tokens[i - 2].start + tokens[i - 2].len == tokens[i - 1].start;
+                if (!is_member || seen++ % MEMBER_STEP != 0)
+                {
+                    continue;
+                }
+                CodeContext context;
+                context.index = &index;
+                context.buffer = &buffer;
+                // With one letter typed, as the list stops at a few hundred names
+                context.cursor = text_buffer_line_start(buffer, line) + tokens[i].start + 1;
+                context.path = entry.path;
+                std::vector<Suggestion> suggestions;
+                int start = 0;
+                double began = now_ms();
+                resolver_complete(context, suggestions, start);
+                double taken = now_ms() - began;
+                time += taken;
+                longest = std::max(longest, taken);
+                std::string name = text.substr((size_t)tokens[i].start, (size_t)tokens[i].len);
+                bool is_known = false;
+                for (const Suggestion& suggestion : suggestions)
+                {
+                    is_known = is_known || suggestion.text == name;
+                }
+                known += is_known ? 1 : 0;
+                unknown += is_known ? 0 : 1;
+                if (!is_known)
+                {
+                    log_output("%s:%d: %s%s: %s", entry.path.c_str(), line + 1,
+                               suggestions.empty() ? "no idea of " : "wrong type for ",
+                               name.c_str(), text.c_str());
+                }
+            }
+        }
+    }
+    int count = std::max(known + unknown, 1);
+    log_output("%d of %d members known: %.1f%%; %.2f ms each, %.2f ms at most", known, count,
+               100.0 * known / count, time / count, longest);
 }
 
 static double now_ms()

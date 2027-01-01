@@ -36,6 +36,8 @@ constexpr const wchar_t* WINDOW_CLASS_NAME = L"HochoWindow";
 constexpr int INITIAL_WIDTH = 1280;
 constexpr int INITIAL_HEIGHT = 820;
 constexpr int OFF_SCREEN = -20000;
+constexpr UINT SWAP_CHAIN_FLAGS = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
+constexpr DWORD MAX_FRAME_WAIT = 100; // ms
 constexpr float BASE_DPI = 96.0f;
 constexpr int FONT_ID = 2; // in hocho.rc
 constexpr float UI_FONT_SIZE = 17.0f;
@@ -54,6 +56,7 @@ struct Window
     ID3D11Device* device = nullptr;
     ID3D11DeviceContext* context = nullptr;
     IDXGISwapChain* swap_chain = nullptr;
+    HANDLE frame_ready = nullptr; // set when the last frame has gone to the screen
     ID3D11RenderTargetView* target = nullptr;
     float dpi_scale = 1.0f;
     float pending_dpi_scale = 0.0f;
@@ -101,7 +104,8 @@ static void read_options(Options& options);
 static double now_ms();
 #ifdef HOCHO_TOOLS
 static bool save_shot(const std::string& path);
-static void write_profile(const std::string& path, double startup, std::vector<double>& frames);
+static void write_profile(const std::string& path, double startup, std::vector<double>& frames,
+                          std::vector<double>& queued);
 #endif
 
 int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
@@ -139,6 +143,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         return 1;
     }
     std::vector<double> frame_times;
+    std::vector<double> queue_times; // from taking the input to handing over the frame
     double startup = 0.0;
 #endif
 
@@ -151,6 +156,11 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         {
             wait_for_events(state, active_frames, last_event);
         }
+        if (!is_driven && window.frame_ready != nullptr)
+        {
+            WaitForSingleObjectEx(window.frame_ready, MAX_FRAME_WAIT, FALSE);
+        }
+        double input_time = now_ms();
         if (pump_messages())
         {
             active_frames = ACTIVE_FRAMES;
@@ -222,7 +232,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
             }
             if (frame_times.size() >= PROFILE_FRAMES && is_ready)
             {
-                write_profile(options.profile, startup, frame_times);
+                write_profile(options.profile, startup, frame_times, queue_times);
                 break;
             }
         }
@@ -241,8 +251,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         }
 #endif
         double drawn = now_ms();
-        present(!is_driven && !is_profiled);
+        present(!is_driven);
         double shown = now_ms();
+        if (is_profiled)
+        {
+            queue_times.push_back(shown - input_time);
+        }
         app_handle_requests(state);
         update_title(state, title);
         active_frames = state.requests.empty() ? std::max(active_frames - 1, 0) : ACTIVE_FRAMES;
@@ -421,6 +435,7 @@ static bool create_device()
     description.SampleDesc.Count = 1;
     description.Windowed = TRUE;
     description.SwapEffect = DXGI_SWAP_EFFECT_FLIP_DISCARD;
+    description.Flags = SWAP_CHAIN_FLAGS;
 
     const D3D_FEATURE_LEVEL levels[] = { D3D_FEATURE_LEVEL_11_0, D3D_FEATURE_LEVEL_10_0 };
     const D3D_DRIVER_TYPE drivers[] = { D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP };
@@ -442,12 +457,14 @@ static bool create_device()
         return false;
     }
 
-    // At most one frame waits to be shown: a key press is seen sooner
-    IDXGIDevice1* dxgi_device = nullptr;
-    if (SUCCEEDED(window.device->QueryInterface(IID_PPV_ARGS(&dxgi_device))))
+    // At most one frame waits to be shown, and the next one starts only when it is: then the
+    // keys it shows are the latest there are
+    IDXGISwapChain2* swap_chain = nullptr;
+    if (SUCCEEDED(window.swap_chain->QueryInterface(IID_PPV_ARGS(&swap_chain))))
     {
-        dxgi_device->SetMaximumFrameLatency(1);
-        dxgi_device->Release();
+        swap_chain->SetMaximumFrameLatency(1);
+        window.frame_ready = swap_chain->GetFrameLatencyWaitableObject();
+        swap_chain->Release();
     }
     return true;
 }
@@ -455,6 +472,11 @@ static bool create_device()
 static void destroy_device()
 {
     destroy_target();
+    if (window.frame_ready != nullptr)
+    {
+        CloseHandle(window.frame_ready);
+        window.frame_ready = nullptr;
+    }
     if (window.swap_chain != nullptr)
     {
         window.swap_chain->Release();
@@ -608,8 +630,9 @@ static void handle_window_changes()
     if (window.pending_width > 0 && window.swap_chain != nullptr)
     {
         destroy_target();
-        HRESULT hr = window.swap_chain->ResizeBuffers(
-            0, (UINT)window.pending_width, (UINT)window.pending_height, DXGI_FORMAT_UNKNOWN, 0);
+        HRESULT hr = window.swap_chain->ResizeBuffers(0, (UINT)window.pending_width,
+                                                      (UINT)window.pending_height,
+                                                      DXGI_FORMAT_UNKNOWN, SWAP_CHAIN_FLAGS);
         window.pending_width = 0;
         window.is_device_lost = FAILED(hr) || !create_target();
     }
@@ -832,8 +855,10 @@ static bool save_shot(const std::string& path)
     return files_write(path, file);
 }
 
-static void write_profile(const std::string& path, double startup, std::vector<double>& frames)
+static void write_profile(const std::string& path, double startup, std::vector<double>& frames,
+                          std::vector<double>& queued)
 {
+    std::sort(queued.begin(), queued.end());
     std::sort(frames.begin(), frames.end());
     PROCESS_MEMORY_COUNTERS_EX memory = {};
     GetProcessMemoryInfo(GetCurrentProcess(), (PROCESS_MEMORY_COUNTERS*)&memory, sizeof(memory));
@@ -841,8 +866,10 @@ static void write_profile(const std::string& path, double startup, std::vector<d
     snprintf(text, sizeof(text),
              "start to first frame  %.1f ms\n"
              "a key press and frame %.2f ms typical, %.2f ms at 95%%, %.2f ms at most\n"
+             "input to frame queued %.2f ms typical, %.2f ms at 95%%\n"
              "private memory        %.1f MB\n",
              startup, frames[frames.size() / 2], frames[frames.size() * 95 / 100], frames.back(),
+             queued[queued.size() / 2], queued[queued.size() * 95 / 100],
              (double)memory.PrivateUsage / 1e6);
     files_write(path, text);
 }

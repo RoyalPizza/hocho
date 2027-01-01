@@ -89,7 +89,7 @@ bin\%EXE%_tests.exe
 exit /b %errorlevel%
 
 :parse
-cl %COMMON% %OURS% src\log.cpp src\files.cpp src\lexer.cpp src\parser.cpp src\tests\parse_main.cpp
+cl %COMMON% %OURS% src\log.cpp src\files.cpp src\lexer.cpp src\parser.cpp src\text_buffer.cpp src\document.cpp src\symbol_index.cpp src\resolver.cpp src\tests\parse_main.cpp
 if errorlevel 1 exit /b 1
 link /nologo /SUBSYSTEM:CONSOLE /OUT:bin\hocho_parse.exe %OBJ%\*.obj
 if errorlevel 1 exit /b 1

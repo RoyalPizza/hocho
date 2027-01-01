@@ -9,8 +9,9 @@
 
 constexpr int MAX_DEPTH = 8; // typedefs, base classes and initializers followed
 constexpr int MAX_SUGGESTIONS = 200;
+constexpr size_t MAX_PARAMETER = 2; // letters in the name of a template parameter, like T
 constexpr int MAX_SIGNATURES = 6;
-constexpr int MAX_CONTEXT = 20000; // bytes read before the cursor outside functions
+constexpr int MAX_CONTEXT = 20000;   // bytes read before the cursor outside functions
 constexpr int MAX_FUNCTION = 300000; // bytes
 constexpr int SCORE_LOCAL = 400;
 constexpr int SCORE_MEMBER = 300;
@@ -34,49 +35,76 @@ struct StandardMember
     const char* types; // separated by spaces
     const char* name;
     const char* signature;
-    bool is_element; // gives one of the things in the container
+    const char* gives; // "T": what is in the container, "same": its own type, or iterator
 };
 
 constexpr StandardMember STANDARD_MEMBERS[] = {
-    { "vector string string_view array unordered_map map span", "size", "size_t size()", false },
-    { "vector string string_view array unordered_map map span", "empty", "bool empty()", false },
-    { "vector string string_view array unordered_map map span", "begin", "begin()", true },
-    { "vector string string_view array unordered_map map span", "end", "end()", true },
-    { "vector string string_view array span", "data", "T* data()", true },
-    { "vector string string_view array span", "front", "T& front()", true },
-    { "vector string string_view array span", "back", "T& back()", true },
-    { "vector string unordered_map map", "clear", "void clear()", false },
-    { "vector string", "push_back", "void push_back(const T& value)", false },
-    { "vector string", "pop_back", "void pop_back()", false },
-    { "vector string", "resize", "void resize(size_t count)", false },
-    { "vector string unordered_map", "reserve", "void reserve(size_t count)", false },
-    { "vector string", "capacity", "size_t capacity()", false },
-    { "vector string", "shrink_to_fit", "void shrink_to_fit()", false },
-    { "vector", "emplace_back", "T& emplace_back(args...)", true },
-    { "vector string unordered_map map", "insert", "insert(position, value)", true },
-    { "vector string unordered_map map", "erase", "erase(position)", true },
-    { "vector string array", "at", "T& at(size_t index)", true },
-    { "unordered_map map", "at", "V& at(const K& key)", true },
-    { "unordered_map map", "find", "find(const K& key)", true },
-    { "unordered_map map", "count", "size_t count(const K& key)", false },
-    { "unordered_map map", "contains", "bool contains(const K& key)", false },
-    { "array", "fill", "void fill(const T& value)", false },
-    { "string", "c_str", "const char* c_str()", false },
-    { "string", "append", "string& append(text)", false },
-    { "string string_view", "substr", "substr(size_t start, size_t len)", false },
-    { "string string_view", "find", "size_t find(text, size_t start)", false },
-    { "string string_view", "rfind", "size_t rfind(text, size_t start)", false },
-    { "string string_view", "find_first_of", "size_t find_first_of(chars)", false },
-    { "string string_view", "find_last_of", "size_t find_last_of(chars)", false },
-    { "string string_view", "starts_with", "bool starts_with(text)", false },
-    { "string string_view", "ends_with", "bool ends_with(text)", false },
-    { "string string_view", "compare", "int compare(text)", false },
-    { "string", "replace", "string& replace(start, len, text)", false },
-    { "string_view", "remove_prefix", "void remove_prefix(size_t count)", false },
-    { "string_view", "remove_suffix", "void remove_suffix(size_t count)", false },
-    { "unique_ptr shared_ptr", "get", "T* get()", true },
-    { "unique_ptr shared_ptr", "reset", "void reset()", false },
+    { "vector string wstring string_view array unordered_map map set unordered_set span deque",
+      "size", "size_t size()", "" },
+    { "vector string wstring string_view array unordered_map map set unordered_set span deque",
+      "empty", "bool empty()", "" },
+    { "vector string wstring string_view array unordered_map map set unordered_set span deque",
+      "begin", "begin()", "iterator" },
+    { "vector string wstring string_view array unordered_map map set unordered_set span deque",
+      "end", "end()", "iterator" },
+    { "vector string wstring string_view array unordered_map map set unordered_set span deque",
+      "rbegin", "rbegin()", "iterator" },
+    { "vector string wstring string_view array unordered_map map set unordered_set span deque",
+      "rend", "rend()", "iterator" },
+    { "vector string wstring string_view array span deque", "data", "T* data()", "T" },
+    { "vector string wstring string_view array span deque", "front", "T& front()", "T" },
+    { "vector string wstring string_view array span deque", "back", "T& back()", "T" },
+    { "vector string wstring deque unordered_map map set unordered_set", "clear", "void clear()",
+      "" },
+    { "vector string wstring deque", "push_back", "void push_back(const T& value)", "" },
+    { "vector string wstring deque", "pop_back", "void pop_back()", "" },
+    { "vector string wstring deque", "resize", "void resize(size_t count)", "" },
+    { "vector string wstring unordered_map unordered_set", "reserve", "void reserve(size_t count)",
+      "" },
+    { "vector string wstring deque", "assign", "assign(size_t count, const T& value)", "" },
+    { "vector string wstring array unordered_map map set unordered_set deque", "swap",
+      "void swap(other)", "" },
+    { "vector string wstring", "capacity", "size_t capacity()", "" },
+    { "vector string wstring deque", "shrink_to_fit", "void shrink_to_fit()", "" },
+    { "vector deque", "emplace_back", "T& emplace_back(args...)", "T" },
+    { "vector string wstring deque unordered_map map set unordered_set", "insert",
+      "insert(position, value)", "iterator" },
+    { "vector string wstring deque unordered_map map set unordered_set", "erase",
+      "erase(position)", "iterator" },
+    { "unordered_map map", "emplace", "emplace(key, value)", "" },
+    { "unordered_map map", "try_emplace", "try_emplace(key, value)", "" },
+    { "vector string wstring array deque", "at", "T& at(size_t index)", "T" },
+    { "unordered_map map", "at", "V& at(const K& key)", "T" },
+    { "unordered_map map set unordered_set", "find", "find(const K& key)", "iterator" },
+    { "unordered_map map set unordered_set", "count", "size_t count(const K& key)", "" },
+    { "unordered_map map set unordered_set", "contains", "bool contains(const K& key)", "" },
+    { "array", "fill", "void fill(const T& value)", "" },
+    { "string wstring", "c_str", "const char* c_str()", "" },
+    { "string wstring", "append", "string& append(text)", "same" },
+    { "string wstring", "replace", "string& replace(start, len, text)", "same" },
+    { "string wstring string_view", "substr", "substr(size_t start, size_t len)", "same" },
+    { "string wstring string_view", "find", "size_t find(text, size_t start)", "" },
+    { "string wstring string_view", "rfind", "size_t rfind(text, size_t start)", "" },
+    { "string wstring string_view", "find_first_of", "size_t find_first_of(text, size_t start)",
+      "" },
+    { "string wstring string_view", "find_last_of", "size_t find_last_of(text, size_t start)",
+      "" },
+    { "string wstring string_view", "find_first_not_of",
+      "size_t find_first_not_of(text, size_t start)", "" },
+    { "string wstring string_view", "find_last_not_of",
+      "size_t find_last_not_of(text, size_t start)", "" },
+    { "string wstring string_view", "starts_with", "bool starts_with(text)", "" },
+    { "string wstring string_view", "ends_with", "bool ends_with(text)", "" },
+    { "string wstring string_view", "compare", "int compare(text)", "" },
+    { "string_view", "remove_prefix", "void remove_prefix(size_t count)", "" },
+    { "string_view", "remove_suffix", "void remove_suffix(size_t count)", "" },
+    { "unique_ptr shared_ptr", "get", "T* get()", "T" },
+    { "unique_ptr shared_ptr", "reset", "void reset()", "" },
+    { "unique_ptr", "release", "T* release()", "T" },
 };
+
+// What an iterator, or the pair in a map, has of its own besides what it points to.
+constexpr std::string_view ITERATOR = "iterator";
 
 struct CodeToken
 {
@@ -99,6 +127,7 @@ struct TypeRef
 {
     std::string name; // empty: not known
     std::string element;
+    bool is_array = false; // the first [] gives this type itself
 };
 
 // Everything known about the place the cursor is at.
@@ -175,6 +204,13 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         TypeRef type = follow_typedefs(scope, expression_type(scope, tokens, 0, last, 0));
         if (before == "->" && has_type("unique_ptr shared_ptr", type.name))
         {
+            type = follow_typedefs(scope, TypeRef{ type.element, "" });
+        }
+        if (type.name == ITERATOR)
+        {
+            add_suggestion(candidates, "first", "first", SymbolKind::MEMBER, SCORE_MEMBER, prefix);
+            add_suggestion(candidates, "second", type.element + " second", SymbolKind::MEMBER,
+                           SCORE_MEMBER, prefix);
             type = follow_typedefs(scope, TypeRef{ type.element, "" });
         }
         std::vector<SymbolRef> members;
@@ -597,10 +633,17 @@ static TypeRef expression_type(const Scope& scope, const std::vector<CodeToken>&
                 {
                     close++;
                 }
-                if (close < i - 1 && tokens[first + 1].kind == TokenKind::IDENTIFIER &&
+                int type = first + 1;
+                while (type < close &&
+                       (tokens[type].kind == TokenKind::KEYWORD || tokens[type + 1].text == "::" ||
+                        tokens[type].text == "::"))
+                {
+                    type++;
+                }
+                if (close < i - 1 && tokens[type].kind == TokenKind::IDENTIFIER &&
                     (tokens[close - 1].text == "*" || tokens[close - 1].text == "&"))
                 {
-                    return { std::string(tokens[first + 1].text), "" };
+                    return { std::string(tokens[type].text), "" };
                 }
             }
             return expression_type(scope, tokens, first, i, depth + 1);
@@ -676,6 +719,8 @@ static TypeRef expression_type(const Scope& scope, const std::vector<CodeToken>&
     }
 
     // vector<Player> players: players[0] is a Player. Player players[4]: also.
+    index_count -= type.is_array ? 1 : 0;
+    type.is_array = type.is_array && index_count < 0;
     if (index_count > 0)
     {
         type = follow_typedefs(scope, type);
@@ -698,7 +743,7 @@ static TypeRef name_type(const Scope& scope, std::string_view name, bool is_call
         }
         if (local.type != "auto")
         {
-            return { local.type, local.element };
+            return { local.type, local.element, local.is_array };
         }
         if (depth > MAX_DEPTH || local.initializer.empty())
         {
@@ -715,7 +760,18 @@ static TypeRef name_type(const Scope& scope, std::string_view name, bool is_call
         if (local.is_range)
         {
             type = follow_typedefs(scope, type);
-            if (!type.element.empty())
+            bool is_map = has_type("unordered_map map", type.name);
+            if (is_map && local.binding != 1)
+            {
+                // Each round gives a pair, and the first of auto [a, b] is the key
+                return local.binding == 0 ? TypeRef{}
+                                          : TypeRef{ std::string(ITERATOR), type.element };
+            }
+            if (type.is_array)
+            {
+                type.is_array = false;
+            }
+            else if (!type.element.empty())
             {
                 type = { type.element, "" };
             }
@@ -757,7 +813,7 @@ static TypeRef name_type(const Scope& scope, std::string_view name, bool is_call
         else if (is_value && (best.name.empty() || ref.file == own_file))
         {
             best = { std::string(symbol_index_text(index, ref, symbol.type)),
-                     std::string(symbol_index_text(index, ref, symbol.element)) };
+                     std::string(symbol_index_text(index, ref, symbol.element)), symbol.is_array };
         }
     }
     return best;
@@ -766,9 +822,14 @@ static TypeRef name_type(const Scope& scope, std::string_view name, bool is_call
 static TypeRef member_type(const Scope& scope, const TypeRef& owner, std::string_view name,
                            int depth)
 {
-    if (owner.name.empty())
+    if (owner.name.empty() || depth > MAX_DEPTH)
     {
         return {};
+    }
+    if (owner.name == ITERATOR)
+    {
+        return name == "second" ? TypeRef{ owner.element, "" }
+                                : member_type(scope, { owner.element, "" }, name, depth + 1);
     }
     const SymbolIndex& index = *scope.context->index;
     std::vector<SymbolRef> members;
@@ -783,21 +844,24 @@ static TypeRef member_type(const Scope& scope, const TypeRef& owner, std::string
         }
         if (symbol.type.len > 0)
         {
-            return { std::string(symbol_index_text(index, ref, symbol.type)),
-                     std::string(symbol_index_text(index, ref, symbol.element)) };
+            // In a container of our own, T stands for what is in it
+            std::string type(symbol_index_text(index, ref, symbol.type));
+            bool is_parameter = !owner.element.empty() && type.size() <= MAX_PARAMETER &&
+                                symbol_index_find(index, type) == nullptr;
+            return { is_parameter ? owner.element : type,
+                     std::string(symbol_index_text(index, ref, symbol.element)), symbol.is_array };
         }
     }
     for (const StandardMember& member : STANDARD_MEMBERS)
     {
         if (name == member.name && has_type(member.types, owner.name))
         {
-            return member.is_element ? TypeRef{ owner.element, "" } : TypeRef{};
+            std::string_view gives = member.gives;
+            return gives == "T"        ? TypeRef{ owner.element, "" }
+                   : gives == "same"   ? owner
+                   : gives == ITERATOR ? TypeRef{ std::string(ITERATOR), owner.element }
+                                       : TypeRef{};
         }
-    }
-    bool is_pair = has_type("unordered_map map", owner.name) || owner.name == owner.element;
-    if (name == "second" && (is_pair || !owner.element.empty()))
-    {
-        return { owner.element, "" };
     }
     return {};
 }
@@ -1022,7 +1086,7 @@ static void find_targets(const Scope& scope, int last, std::vector<SymbolRef>& t
         {
             type = follow_typedefs(scope, TypeRef{ type.element, "" });
         }
-        owner = type.name;
+        owner = type.name == ITERATOR ? type.element : type.name;
     }
     else if (separator < 0)
     {

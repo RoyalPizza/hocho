@@ -148,8 +148,9 @@ void parser_locals(std::string_view text, std::vector<Local>& locals)
     {
         if (is(parser, i, "("))
         {
-            if (i > 0 && is_name(parser, i - 1) && !is_attribute(token_text(parser, i - 1)) &&
-                locals.empty())
+            bool is_operator = is(parser, i - 2, "operator") || is(parser, i - 3, "operator");
+            if (i > 0 && (is_name(parser, i - 1) || is_operator) &&
+                !is_attribute(token_text(parser, i - 1)) && locals.empty())
             {
                 parse_parameters(parser, i, locals);
             }
@@ -160,6 +161,8 @@ void parser_locals(std::string_view text, std::vector<Local>& locals)
     }
 
     std::vector<size_t> scopes;
+    std::vector<int> brackets; // open ones
+    int last_open = -1;        // where the pair closed last began
     bool is_statement_start = false;
     while (i < count)
     {
@@ -167,6 +170,12 @@ void parser_locals(std::string_view text, std::vector<Local>& locals)
         if (token == "{")
         {
             scopes.push_back(locals.size());
+            bool is_function = is(parser, i - 1, ")") && last_open > 0 &&
+                               (is(parser, last_open - 1, "]") || is_name(parser, last_open - 1));
+            if (is_function)
+            {
+                parse_parameters(parser, last_open, locals); // of a lambda or a local struct
+            }
             is_statement_start = true;
         }
         else if (token == "}")
@@ -184,6 +193,7 @@ void parser_locals(std::string_view text, std::vector<Local>& locals)
         }
         else if (token == "(")
         {
+            brackets.push_back(i);
             // for (int i = 0; ...) and if (Thing* thing = ...)
             is_statement_start =
                 i > 0 && (is(parser, i - 1, "for") || is(parser, i - 1, "if") ||
@@ -193,6 +203,11 @@ void parser_locals(std::string_view text, std::vector<Local>& locals)
         else if (token == ")")
         {
             is_statement_start = true;
+            last_open = brackets.empty() ? -1 : brackets.back();
+            if (!brackets.empty())
+            {
+                brackets.pop_back();
+            }
         }
         else if (is_statement_start)
         {
@@ -615,6 +630,17 @@ static void parse_declaration(Parser& parser, int parent, std::string_view type_
         return;
     }
 
+    // A macro on a line of its own, above something that starts with a word like struct
+    bool is_lone_macro = is_name(parser, start) && start + 1 < token_count(parser) &&
+                         parser.tokens[start + 1].line > parser.tokens[start].line &&
+                         parser.tokens[start + 1].kind == TokenKind::KEYWORD &&
+                         !is(parser, start + 1, "operator");
+    if (is_lone_macro)
+    {
+        parser.i++;
+        return;
+    }
+
     bool is_typedef = token == "typedef";
     int first = is_typedef ? start + 1 : start;
 
@@ -630,7 +656,9 @@ static void parse_declaration(Parser& parser, int parent, std::string_view type_
             }
             break;
         }
-        if (parser.tokens[i].kind != TokenKind::KEYWORD)
+        bool is_macro = is_name(parser, i) &&
+                        word.find_first_of("abcdefghijklmnopqrstuvwxyz") == std::string_view::npos;
+        if (parser.tokens[i].kind != TokenKind::KEYWORD && !is_macro)
         {
             break;
         }
@@ -886,6 +914,7 @@ static void parse_declarators(Parser& parser, int start, int parent, PoolText ty
                 Symbol& symbol = parser.file->symbols[index];
                 symbol.type = type;
                 symbol.element = element;
+                symbol.is_array = is(parser, i + 1, "[");
                 std::string signature = is_typedef ? "typedef " : "";
                 signature += parser_text(*parser.file, type);
                 signature += " ";
@@ -1377,21 +1406,44 @@ static int parse_local(const Parser& parser, int start, std::vector<Local>& loca
         {
             i++;
         }
-        if (is(parser, i, "[") && !is_any)
+        if (is(parser, i, "[") && !is_any && is(parser, type_end - 1, "auto"))
         {
             // auto [a, b] = ...: names without a known type
             int end = skip_brackets(parser, i);
+            int binding = 0;
             for (int j = i + 1; j < end - 1; j++)
             {
                 if (is_name(parser, j))
                 {
                     add_local(parser, start, type_end, j, locals);
+                    locals.back().binding = binding++;
                     is_any = true;
                 }
             }
+            if (is_any && is(parser, end, ":"))
+            {
+                int range_end = end + 1;
+                int depth = 0;
+                while (range_end < token_count(parser) &&
+                       !(is(parser, range_end, ")") && depth == 0))
+                {
+                    depth += is(parser, range_end, "(") ? 1 : is(parser, range_end, ")") ? -1 : 0;
+                    range_end++;
+                }
+                for (Local& local : locals)
+                {
+                    bool is_from_here =
+                        local.binding >= 0 && local.position > parser.tokens[start].start;
+                    local.is_range = local.is_range || is_from_here;
+                    local.initializer =
+                        is_from_here ? join_tokens(parser, end + 1, range_end) : local.initializer;
+                }
+                return range_end;
+            }
             return is_any ? end : start;
         }
-        if (is(parser, i, "(") && is(parser, i + 1, "*") && is_name(parser, i + 2) && !is_any)
+        if (is(parser, i, "(") && is(parser, i + 1, "*") && is_name(parser, i + 2) &&
+            is(parser, i + 3, ")") && is(parser, i + 4, "(") && !is_any)
         {
             add_local(parser, start, type_end, i + 2, locals); // void (*callback)(int)
             return i + 3;
@@ -1516,6 +1568,7 @@ static void add_local(const Parser& parser, int type_start, int type_end, int na
     local.type = type;
     local.element = element;
     local.signature = join_tokens(parser, type_start, type_end) + " " + local.name;
+    local.is_array = is(parser, name + 1, "[");
     local.position = parser.tokens[name].start;
     locals.push_back(std::move(local));
 }

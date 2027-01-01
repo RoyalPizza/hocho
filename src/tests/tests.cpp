@@ -411,6 +411,8 @@ static void test_parser()
     check_symbol("#if A\nvoid f() {\n#else\nvoid f(int) {\n#endif\n}\nint after;", "after",
                  variable, "", "int");
     check_symbol("#if 0\n}}}}\n#endif\nint after;", "after", variable, "", "int");
+    check_symbol("SOME_MACRO\nstruct Vec\n{\n    float x;\n};", "x", member, "Vec", "float");
+    check_symbol("DLL_EXPORT struct Vec { float x; };", "x", member, "Vec", "float");
     check_symbol("TEST(a, b) { int c; }\nint after;", "after", variable, "", "int");
     check_symbol("void broken()\n{\n    if (x) {\n\nvoid next()\n{\n}\n", "next", function, "",
                  "void");
@@ -533,6 +535,22 @@ static void test_resolver()
     check_complete("void f(void* v) { ((Player*)v)->he| }", "health");
     check_complete("void f(void* v) { static_cast<Player*>(v)->he| }", "health");
     check_complete("void f() { Color::| }", "RED GREEN");
+    check_complete("template <typename T> struct List { T* items; T& last(); };\n"
+                   "void f(List<Player>& list) { list.last().he| }",
+                   "health");
+    check_complete("void f() { std::vector<Player> teams[2]; teams[0].pus| }", "push_back");
+    check_complete("void f() { std::vector<Player> teams[2]; teams[0][1].he| }", "health");
+    check_complete("void f(void* v) { ((const Player*)v)->he| }", "health");
+    check_complete("void f(Player& p) { table[(p.he| }", "health");
+    check_complete("void f() { run([](Player* p) { p->he| }); }", "health");
+    check_complete("void f() { run([](Player* p, int n) { int a; }); int healed; heal| }",
+                   "healed");
+    check_complete("Vec& operator+=(Vec& a, const Vec& b) { b.| }", "x y");
+    check_complete("void f(Game& g) { auto it = g.places.find(3); it->second.| }", "x y");
+    check_complete("void f(Game& g) { for (auto& place : g.places) { place.second.| } }", "x y");
+    check_complete("void f(Game& g) { for (auto& [id, place] : g.places) { place.| } }", "x y");
+    check_complete("void f(std::string& s) { s.substr(1, 2).c_s| }", "c_str");
+    check_complete("void f(Player* p) { if (check(*p)) { p->he| } }", "health");
     check_complete("void f() { audio::| }", "play");
     check_complete("void Player::hurt(int a) { heal| }", "health");
     check_complete("void Player::hurt(int a) { this->heal| }", "health");
