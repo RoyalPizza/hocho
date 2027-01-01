@@ -734,7 +734,7 @@ static void draw_tree(AppState& state)
             {
                 draw_badge(draw, ImVec2(x, middle), node.badge);
             }
-            float text_x = x + (is_folder ? indent + scaled(25.0f) : badge_width() + scaled(7.0f));
+            float text_x = x + (is_folder ? indent + scaled(19.0f) : badge_width() + scaled(5.0f));
             draw->AddText(
                 ImVec2(floorf(text_x), floorf(middle - ImGui::GetTextLineHeight() / 2.0f)),
                 colors.text, node.name.c_str());

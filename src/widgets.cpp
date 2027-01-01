@@ -11,11 +11,10 @@
 constexpr float TAB_HEIGHT = 25.0f;
 constexpr float TAB_LINE = 2.0f;
 constexpr float TAB_PADDING = 11.0f;
+constexpr float BADGE_WIDTH = 16.0f;
+constexpr float BADGE_FONT_SIZE = 14.0f;
+constexpr float FOLDER_SCALE = 0.8f;
 constexpr float TAB_CROSS = 16.0f; // the room for it, and the dot of a changed file
-constexpr float BADGE_WIDTH = 30.0f;
-constexpr float BADGE_HEIGHT = 16.0f;
-constexpr float BADGE_FONT_SIZE = 13.5f;
-constexpr ImU32 BADGE_FILL_ALPHA = 56;
 
 static void draw_icon(ImDrawList* draw, Icon icon, ImVec2 center, ImU32 color);
 static void draw_cross(ImDrawList* draw, ImVec2 center, float size, ImU32 color);
@@ -197,7 +196,7 @@ void draw_arrow(ImDrawList* draw, ImVec2 center, bool is_open)
 void draw_folder(ImDrawList* draw, ImVec2 left, bool is_open)
 {
     const ThemeColors& colors = theme_colors();
-    float unit = scaled(1.0f);
+    float unit = scaled(FOLDER_SCALE);
     ImVec2 top(floorf(left.x), floorf(left.y - 6.0f * unit));
     ImU32 back = is_open ? colors.folder_dark : colors.folder;
     draw->AddRectFilled(top, ImVec2(top.x + 7.0f * unit, top.y + 4.0f * unit), back, unit);
@@ -215,35 +214,38 @@ void draw_folder(ImDrawList* draw, ImVec2 left, bool is_open)
 void draw_badge(ImDrawList* draw, ImVec2 left, const std::string& badge)
 {
     const ThemeColors& colors = theme_colors();
-    ImVec2 min(floorf(left.x), floorf(left.y - scaled(BADGE_HEIGHT) / 2.0f));
-    ImVec2 max(min.x + floorf(scaled(BADGE_WIDTH)), min.y + floorf(scaled(BADGE_HEIGHT)));
+    float unit = scaled(1.0f);
     if (badge.empty())
     {
-        float middle = (min.x + max.x) / 2.0f;
-        draw->AddRect(ImVec2(middle - scaled(5.0f), min.y), ImVec2(middle + scaled(5.0f), max.y),
-                      colors.text_dim, scaled(1.0f), 0, scaled(1.0f));
+        ImVec2 min(floorf(left.x + 2.0f * unit) + 0.5f, floorf(left.y - 5.0f * unit) + 0.5f);
+        draw->AddRect(min, ImVec2(min.x + 8.0f * unit, min.y + 10.0f * unit), colors.text_dim,
+                      0.0f, 0, unit);
         return;
     }
-    // Headers are an outline, sources are filled: they come in pairs, and that tells them apart
-    // faster than the letter does
-    bool is_header = badge[0] == 'H';
-    ImU32 color = is_header ? colors.header_file : colors.source_file;
-    if (is_header)
-    {
-        draw->AddRect(ImVec2(min.x + 0.5f, min.y + 0.5f), ImVec2(max.x - 0.5f, max.y - 0.5f),
-                      with_alpha(color, 120), scaled(2.0f));
-    }
-    else
-    {
-        draw->AddRectFilled(min, max, with_alpha(color, BADGE_FILL_ALPHA), scaled(2.0f));
-    }
+
+    // The letter, and for C++ two small pluses at its top right
+    ImU32 color = badge[0] == 'H' ? colors.header_file : colors.source_file;
     ImFont* font = ImGui::GetFont();
     float size = scaled(BADGE_FONT_SIZE);
-    ImVec2 text = font->CalcTextSizeA(size, FLT_MAX, 0.0f, badge.c_str());
-    draw->AddText(
-        font, size,
-        ImVec2(floorf((min.x + max.x - text.x) / 2.0f), floorf((min.y + max.y - text.y) / 2.0f)),
-        color, badge.c_str());
+    const char* letter = badge.c_str();
+    float y = floorf(left.y - size / 2.0f);
+    draw->AddText(font, size, ImVec2(floorf(left.x), y), color, letter, letter + 1);
+    if (badge.size() > 1)
+    {
+        float arm = floorf(1.5f * unit);
+        float line = std::max(1.0f, floorf(unit));
+        float x =
+            floorf(left.x + font->CalcTextSizeA(size, FLT_MAX, 0.0f, letter, letter + 1).x) + arm;
+        float middle = floorf(left.y - 2.0f * unit);
+        for (int i = 0; i < 2; i++)
+        {
+            float center = x + (float)i * (arm * 2.0f + line + unit);
+            draw->AddRectFilled(ImVec2(center - arm, middle),
+                                ImVec2(center + arm + line, middle + line), color);
+            draw->AddRectFilled(ImVec2(center, middle - arm),
+                                ImVec2(center + line, middle + arm + line), color);
+        }
+    }
 }
 
 float badge_width()
