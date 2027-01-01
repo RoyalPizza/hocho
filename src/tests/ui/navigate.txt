@@ -15,12 +15,12 @@ settle
 expect file main.cpp
 expect tabs 2
 # Ctrl+click on player_hurt in line 20 of main.cpp goes to its definition
-ctrlclick 400 425
+ctrlclick 440 488
 settle
 expect file main.cpp
 expect line 3
 # and from the definition to the declaration
-ctrlclick 400 102
+ctrlclick 400 114
 settle
 expect file player.hpp
 expect line 24
@@ -31,7 +31,7 @@ expect line 3
 key alt+left
 expect line 20
 # an #include opens the file
-ctrlclick 410 64
+ctrlclick 440 70
 settle
 expect file player.hpp
 # escape closes the list of files

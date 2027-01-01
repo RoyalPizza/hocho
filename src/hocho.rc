@@ -1,7 +1,9 @@
 #include "version.hpp"
 
+1 ICON "..\\assets\\hocho.ico" // drawn by tools/make_icon.py
+
 // 2: the code font (FONT_ID in main.cpp)
-2 10 "..\\assets\\JetBrainsMono-Regular.ttf"
+2 10 "..\\assets\\JetBrainsMono-Medium.ttf"
 
 1 VERSIONINFO
 FILEVERSION APP_VERSION_NUMBERS

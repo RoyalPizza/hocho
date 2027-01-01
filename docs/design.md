@@ -9,8 +9,13 @@ build script. It understands the code with a parser of its own, built for editin
   that don't draw or talk to Windows stay plain C++, and the code font is one we can ship anywhere.
 - Dear ImGui with its Win32 and Direct3D 11 backends for the window, menu bar, tabs and panels.
 - The code view is our own, drawn with `ImDrawList`. It doesn't use ImGui's text widgets.
-- Code font: JetBrains Mono Regular, shipped with Hocho (about 270 KB, SIL Open Font License 1.1;
+- Code font: JetBrains Mono Medium, shipped with Hocho (about 270 KB, SIL Open Font License 1.1;
   the license text ships too). The font can be changed in settings.
+- The default theme is Sunset: the colours of the 10x editor's scheme of that name, which the owner
+  uses. Square shapes, and a quiet frame: the code is the most colourful thing on screen. The themes of
+  the other apps are there too.
+- Names are coloured by what they mean, from the symbol index, not only by how they are written.
+- No title bar of Windows: the menus, the build command and its button share that row.
 - UI font: Segoe UI, loaded from Windows, never shipped. Other platforms will need another one.
 - You open a project file. It lists the folders, file types and build commands.
 - Several named build commands per project. One key runs the current one.
@@ -26,7 +31,7 @@ build script. It understands the code with a parser of its own, built for editin
 
 Picked by default and built that way; the owner hasn't judged them yet:
 
-- Colours are the Matsuri theme, but with Segoe UI instead of its textbook font.
+- A map of the code instead of a scrollbar. It costs about 0.2 ms per key press and can be turned off.
 - The project file is TOML, parsed with tomlc17 as in Surume.
 - A file is held in memory as a gap buffer with a table of line starts.
 - How the parser works, under Understanding C and C++.
@@ -164,6 +169,7 @@ Every feature is weighed against these. Measured in a release build:
 | `app` | What is open, and every action |
 | `gui` | Menu bar, tabs, splits, panels |
 | `code_view` | Draws a document; cursor, selection, scrolling, suggestions |
+| `widgets` | Tabs, icons, badges: what Dear ImGui doesn't have |
 | `document` | An open file: its text, colouring state, folds and errors |
 | `text_buffer` | A file's text, edits, undo |
 | `lexer` | Text to tokens |

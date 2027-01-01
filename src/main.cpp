@@ -36,11 +36,12 @@ constexpr const wchar_t* WINDOW_CLASS_NAME = L"HochoWindow";
 constexpr int INITIAL_WIDTH = 1280;
 constexpr int INITIAL_HEIGHT = 820;
 constexpr int OFF_SCREEN = -20000;
+constexpr float RESIZE_BAND = 5.0f; // at the top of the title row, at 100%
+constexpr int ICON_ID = 1;          // in hocho.rc
 constexpr UINT SWAP_CHAIN_FLAGS = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 constexpr DWORD MAX_FRAME_WAIT = 100; // ms
 constexpr float BASE_DPI = 96.0f;
-constexpr int FONT_ID = 2; // in hocho.rc
-constexpr float UI_FONT_SIZE = 17.0f;
+constexpr int FONT_ID = 2;                    // in hocho.rc
 constexpr int ACTIVE_FRAMES = 3;              // drawn after an event, so everything settles
 constexpr DWORD BLINK_MILLISECONDS = 250;     // redraws while the cursor blinks
 constexpr double BLINK_STOP_SECONDS = 11.0;   // without input; then it sleeps
@@ -66,7 +67,9 @@ struct Window
     bool is_device_lost = false;
     bool is_close_requested = false;
     bool was_activated = false;
-    bool is_driven = false;    // by a test: off the screen, and deaf to the mouse and keyboard
+    bool is_driven = false; // by a test: off the screen, and deaf to the mouse and keyboard
+    TitleBar title_bar;     // as last drawn
+    int pressed_button = -1;
     void* font_data = nullptr; // Segoe UI and Yu Gothic, mapped
     void* japanese_data = nullptr;
 };
@@ -215,7 +218,12 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         }
 #endif
         ImGui::NewFrame();
+        state.title_bar.hovered_button = window.title_bar.hovered_button;
+        state.title_bar.is_maximized = IsZoomed(window.hwnd) != 0;
         gui_draw(state);
+        int hovered_button = window.title_bar.hovered_button;
+        window.title_bar = state.title_bar;
+        window.title_bar.hovered_button = hovered_button;
         render();
 #ifdef HOCHO_TOOLS
         if (is_profiled)
@@ -286,6 +294,71 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
 // Window
 // -------------------------------------------------------------------------
 
+// The client area covers the title bar; the borders at the sides and below stay, for resizing and
+// the shadow. Maximized, the window's frame hangs off the screen: the top moves down by that.
+static LRESULT calculate_client_area(HWND hwnd, WPARAM wparam, LPARAM lparam)
+{
+    if (!wparam)
+    {
+        return DefWindowProcW(hwnd, WM_NCCALCSIZE, wparam, lparam);
+    }
+    NCCALCSIZE_PARAMS* parameters = (NCCALCSIZE_PARAMS*)lparam;
+    LONG top = parameters->rgrc[0].top;
+    LRESULT result = DefWindowProcW(hwnd, WM_NCCALCSIZE, wparam, lparam);
+    parameters->rgrc[0].top = top;
+    if (IsZoomed(hwnd))
+    {
+        UINT dpi = GetDpiForWindow(hwnd);
+        parameters->rgrc[0].top += GetSystemMetricsForDpi(SM_CYFRAME, dpi) +
+                                   GetSystemMetricsForDpi(SM_CXPADDEDBORDER, dpi);
+
+        // An auto-hidden taskbar needs one pixel of its edge, or it never slides out
+        APPBARDATA bar = { sizeof(bar) };
+        if (SHAppBarMessage(ABM_GETSTATE, &bar) & ABS_AUTOHIDE)
+        {
+            parameters->rgrc[0].bottom -= 1;
+        }
+    }
+    return result;
+}
+
+// What the mouse is on: the empty parts of the title row drag the window, and its buttons are
+// Windows' too, so that Windows 11 offers its layouts on maximize.
+static LRESULT title_hit_test(HWND hwnd, LPARAM lparam)
+{
+    LRESULT hit = DefWindowProcW(hwnd, WM_NCHITTEST, 0, lparam);
+    if (hit != HTCLIENT)
+    {
+        return hit;
+    }
+    const TitleBar& title = window.title_bar;
+    POINT point = { (short)LOWORD(lparam), (short)HIWORD(lparam) };
+    ScreenToClient(hwnd, &point);
+    float x = (float)point.x;
+    float y = (float)point.y;
+    if (y >= title.height)
+    {
+        return HTCLIENT;
+    }
+    if (!IsZoomed(hwnd) && y < RESIZE_BAND * window.dpi_scale)
+    {
+        return HTTOP;
+    }
+    if (x >= title.buttons_start)
+    {
+        const LRESULT codes[] = { HTMINBUTTON, HTMAXBUTTON, HTCLOSE };
+        int index = (int)((x - title.buttons_start) / std::max(title.button_width, 1.0f));
+        return codes[std::clamp(index, 0, 2)];
+    }
+    bool is_control = x < title.menus_end || (x >= title.controls_start && x < title.controls_end);
+    return is_control ? HTCLIENT : HTCAPTION;
+}
+
+static int window_button_from_hit(WPARAM hit)
+{
+    return hit == HTMINBUTTON ? 0 : hit == HTMAXBUTTON ? 1 : hit == HTCLOSE ? 2 : -1;
+}
+
 static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM lparam)
 {
     if (!window.is_driven && ImGui::GetCurrentContext() != nullptr &&
@@ -296,6 +369,58 @@ static LRESULT CALLBACK window_proc(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
 
     switch (msg)
     {
+        case WM_NCCALCSIZE:
+            return calculate_client_area(hwnd, wparam, lparam);
+
+        case WM_NCHITTEST:
+            return title_hit_test(hwnd, lparam);
+
+        // The window's buttons are ours to draw, and so to press
+        case WM_NCMOUSEMOVE:
+        {
+            window.title_bar.hovered_button = window_button_from_hit(wparam);
+            TRACKMOUSEEVENT track = { sizeof(track), TME_LEAVE | TME_NONCLIENT, hwnd, 0 };
+            TrackMouseEvent(&track);
+            break;
+        }
+
+        case WM_NCMOUSELEAVE:
+        case WM_MOUSEMOVE:
+            window.title_bar.hovered_button = -1;
+            break;
+
+        case WM_NCLBUTTONDOWN:
+        case WM_NCLBUTTONDBLCLK:
+            window.pressed_button = window_button_from_hit(wparam);
+            if (window.pressed_button >= 0)
+            {
+                return 0;
+            }
+            break;
+
+        case WM_NCLBUTTONUP:
+        {
+            int button = window_button_from_hit(wparam);
+            bool is_click = button >= 0 && button == window.pressed_button;
+            window.pressed_button = -1;
+            if (is_click && button == 2)
+            {
+                PostMessageW(hwnd, WM_CLOSE, 0, 0);
+            }
+            else if (is_click)
+            {
+                bool is_minimize = button == 0;
+                ShowWindow(hwnd, is_minimize      ? SW_MINIMIZE
+                                 : IsZoomed(hwnd) ? SW_RESTORE
+                                                  : SW_MAXIMIZE);
+            }
+            if (button >= 0)
+            {
+                return 0;
+            }
+            break;
+        }
+
         case WM_SIZE:
             if (wparam != SIZE_MINIMIZED)
             {
@@ -356,7 +481,7 @@ static bool window_create(Theme theme)
     window_class.lpfnWndProc = window_proc;
     window_class.hInstance = GetModuleHandleW(nullptr);
     window_class.hCursor = LoadCursorW(nullptr, IDC_ARROW);
-    window_class.hIcon = LoadIconW(nullptr, IDI_APPLICATION);
+    window_class.hIcon = LoadIconW(window_class.hInstance, MAKEINTRESOURCEW(ICON_ID));
     window_class.lpszClassName = WINDOW_CLASS_NAME;
     if (!RegisterClassExW(&window_class))
     {
@@ -403,6 +528,8 @@ static bool window_create(Theme theme)
         log_error("Dear ImGui could not start");
         return false;
     }
+    SetWindowPos(window.hwnd, nullptr, 0, 0, 0, 0,
+                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     ShowWindow(window.hwnd, window.is_driven ? SW_SHOWNOACTIVATE : SW_SHOWDEFAULT);
     return true;
 }
@@ -550,24 +677,24 @@ static void load_fonts(AppState& state)
     window.font_data = map_font(L"segoeui.ttf", segoe_size);
     window.japanese_data = map_font(L"YuGothR.ttc", japanese_size);
 
-    ImFont* interface_font =
-        window.font_data != nullptr
-            ? atlas->AddFontFromMemoryTTF(window.font_data, (int)segoe_size, UI_FONT_SIZE, &config)
-            : atlas->AddFontDefault();
+    ImFont* interface_font = window.font_data != nullptr
+                                 ? atlas->AddFontFromMemoryTTF(window.font_data, (int)segoe_size,
+                                                               INTERFACE_FONT_SIZE, &config)
+                                 : atlas->AddFontDefault();
     if (window.japanese_data != nullptr)
     {
-        atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size, UI_FONT_SIZE,
+        atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size, INTERFACE_FONT_SIZE,
                                     &merged);
     }
     ImGui::GetIO().FontDefault = interface_font;
-    ImGui::GetStyle().FontSizeBase = UI_FONT_SIZE;
+    ImGui::GetStyle().FontSizeBase = INTERFACE_FONT_SIZE;
 
     const std::string& path = state.settings.font;
     if (!path.empty() && files_write_time(path) != 0)
     {
         ImFontConfig own = config;
         own.FontDataOwnedByAtlas = true;
-        state.code_font = atlas->AddFontFromFileTTF(path.c_str(), UI_FONT_SIZE, &own);
+        state.code_font = atlas->AddFontFromFileTTF(path.c_str(), INTERFACE_FONT_SIZE, &own);
     }
     if (state.code_font == nullptr)
     {
@@ -577,12 +704,12 @@ static void load_fonts(AppState& state)
         state.code_font =
             data != nullptr
                 ? atlas->AddFontFromMemoryTTF(data, (int)SizeofResource(nullptr, resource),
-                                              UI_FONT_SIZE, &config)
+                                              INTERFACE_FONT_SIZE, &config)
                 : atlas->AddFontDefault();
     }
     if (window.japanese_data != nullptr)
     {
-        atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size, UI_FONT_SIZE,
+        atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size, INTERFACE_FONT_SIZE,
                                     &merged);
     }
 }

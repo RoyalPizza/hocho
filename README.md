@@ -1,5 +1,7 @@
 # Hocho
 
+<img src="assets/hocho.png" alt="Hocho icon: a white kitchen knife with an orange handle" width="96">
+
 A small, fast native code editor for C and C++ on Windows, inspired by [10x](https://10xeditor.com).
 It understands your code with a parser of its own, and builds by running your own batch file or
 script. It does not read Visual Studio solutions or projects.
@@ -18,7 +20,9 @@ A hocho (包丁) is a Japanese kitchen knife: one sharp tool for one job.
 - Named build commands per project. Output appears as it is printed, errors can be clicked, and the
   last build's errors and warnings are underlined in the code.
 - Go to a file by typing part of its name. Find in a file or the whole project, replace in a file.
-- Tabs, side by side splits, and four colour themes.
+- Every kind of name has its own colour: types, functions, members, variables, enums, macros.
+- A map of the code as the scrollbar, with search results and errors marked on it.
+- Tabs, side by side splits, and five colour themes.
 - Keeps each file's line endings, and notices files changed by other programs.
 
 The parser guesses where a compiler would know: heavy templates and code made by macros can send it
@@ -31,8 +35,8 @@ Measured in a release build on one desktop PC. Key presses are from the key to t
 | What | Time |
 | --- | --- |
 | Start to first frame | 40 ms |
-| A key press in a file of 10,000 lines | 0.1 to 0.2 ms typical |
-| A key press in a file of 1,000,000 lines | 0.1 to 0.3 ms typical, 5 ms at worst |
+| A key press in a file of 10,000 lines | 0.3 ms typical |
+| A key press in a file of 1,000,000 lines | 0.3 to 0.5 ms typical, 6 ms at worst |
 | Opening a file of 1,000,000 lines | 35 ms |
 | Reading and indexing a project of 860,000 lines, cached by Windows | 92 ms |
 | Finding text in all of it | 10 ms |
@@ -108,4 +112,5 @@ Settings are in `%APPDATA%\Hocho\settings.toml`.
 - [tomlc17](https://github.com/cktan/tomlc17), MIT
 - [JetBrains Mono](https://github.com/JetBrains/JetBrainsMono), SIL Open Font License 1.1
 
-Their license texts are in [licenses](licenses).
+Their license texts are in [licenses](licenses). The default theme uses the colours of the Sunset
+scheme from the [10x editor](https://10xeditor.com).

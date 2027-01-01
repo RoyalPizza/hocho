@@ -11,13 +11,14 @@
 
 enum class Theme
 {
-    MATSURI, // festival night: navy, lantern colours (default)
+    SUNSET,  // warm greys and orange (default), after the scheme of that name in 10x
+    MATSURI, // festival night: navy, lantern colours
     GRAPHITE,
     DAYLIGHT,
     WASHI,
 };
 
-constexpr int THEME_COUNT = 4;
+constexpr int THEME_COUNT = 5;
 
 struct ThemeColors
 {
@@ -43,9 +44,31 @@ struct ThemeColors
     ImU32 warning = 0;
     ImU32 success = 0;
 
+    ImU32 selection_text = 0;   // 0: selected text keeps its colours
+    ImU32 symbol_highlight = 0; // other places of the name the cursor is on
+    ImU32 bracket_highlight = 0;
+    ImU32 indent_line = 0;
+    ImU32 margin = 0;        // behind the line numbers
+    ImU32 list = 0;          // behind results, output and files to pick
+    ImU32 list_selected = 0; // the row that Enter takes
+    ImU32 tab_active = 0;    // in the pane with the focus
+    ImU32 tab_inactive = 0;  // the open one in another pane
+    ImU32 tab_text = 0;
+    ImU32 source_file = 0;
+    ImU32 header_file = 0;
+    ImU32 menu_highlight = 0;
+
     ImU32 keyword = 0;
-    ImU32 type = 0;
+    ImU32 type_keyword = 0;
+    ImU32 type = 0; // a struct or class
+    ImU32 enum_type = 0;
+    ImU32 enum_value = 0;
+    ImU32 type_alias = 0;
+    ImU32 name_space = 0;
     ImU32 function = 0;
+    ImU32 member_function = 0;
+    ImU32 variable = 0;
+    ImU32 member = 0;
     ImU32 number = 0;
     ImU32 string = 0;
     ImU32 comment = 0;

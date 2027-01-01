@@ -5,6 +5,7 @@
 #include "log.hpp"
 #include "resolver.hpp"
 #include "system_headers.hpp"
+#include "widgets.hpp"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -35,7 +36,6 @@ static void build_tree(AppState& state);
 static void add_child(AppState& state, int parent, int child);
 static void list_tree_rows(AppState& state);
 static void add_tree_rows(AppState& state, const std::vector<int>& nodes, int depth);
-static const char* file_badge(const std::string& extension);
 static void apply_parse(AppState& state, JobResult& result);
 static void apply_search(AppState& state, JobResult& result);
 static void follow_includes(AppState& state, const FileSymbols& symbols);
@@ -626,26 +626,6 @@ static void add_tree_rows(AppState& state, const std::vector<int>& nodes, int de
     }
 }
 
-static const char* file_badge(const std::string& extension)
-{
-    struct Badge
-    {
-        const char* extension;
-        const char* text;
-    };
-    constexpr Badge BADGES[] = { { "c", "C" },    { "h", "H" },     { "cpp", "C++" },
-                                 { "cc", "C++" }, { "cxx", "C++" }, { "hpp", "H++" },
-                                 { "hh", "H++" }, { "hxx", "H++" } };
-    for (const Badge& badge : BADGES)
-    {
-        if (extension == badge.extension)
-        {
-            return badge.text;
-        }
-    }
-    return "";
-}
-
 static void apply_parse(AppState& state, JobResult& result)
 {
     if (result.is_system)
@@ -1050,7 +1030,6 @@ static void start_build(AppState& state, int command)
     state.build.start_time = now_ms();
     state.is_panel_shown = true;
     state.panel_tab = PanelTab::OUTPUT;
-    state.is_panel_select_wanted = true;
     for (Document* document : state.documents)
     {
         document->diagnostics.clear();
@@ -1258,7 +1237,6 @@ static void apply_search(AppState& state, JobResult& result)
             break;
         }
         int index = (int)search.files.size();
-        search.rows.push_back({ index, -1 });
         for (int i = 0; i < (int)file.hits.size(); i++)
         {
             search.rows.push_back({ index, i });

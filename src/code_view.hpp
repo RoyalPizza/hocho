@@ -9,6 +9,8 @@
 #include <string>
 #include <vector>
 
+constexpr float INTERFACE_FONT_SIZE = 16.0f; // at 100%
+
 // The code itself: draws the visible lines of a document and edits it. Several views can show
 // one document. Positions are byte offsets into its buffer.
 
@@ -26,6 +28,28 @@ struct CallHint
     bool is_open = false;
     std::vector<std::string> signatures;
     int argument = 0;
+};
+
+// A coloured stroke in the map of the code.
+struct MapRun
+{
+    int row = 0; // from the top of the map
+    float start = 0.0f;
+    float end = 0.0f;
+    ImU32 color = 0;
+};
+
+// The map, and what it was made for.
+struct CodeMap
+{
+    std::vector<MapRun> runs;
+    int version = -1;
+    int parsed_version = -1;
+    int first_row = 0;
+    int row_count = 0;
+    int total_rows = 0;
+    float scale = 0.0f;
+    ImU32 keyword_color = 0; // to notice another theme
 };
 
 struct CodeView
@@ -46,6 +70,7 @@ struct CodeView
     int select_start = 0;      // the word or line the selection began with
     int select_end = 0;
 
+    CodeMap map;
     Completion completion;
     CallHint hint;
     double last_input_time = 0.0;
@@ -60,6 +85,7 @@ struct CodeViewInput
     ImFont* font = nullptr;
     float font_size = 0.0f; // at 100%
     bool is_keyboard_blocked = false;
+    bool is_map_shown = true;
 };
 
 struct CodeViewResult
@@ -97,6 +123,10 @@ void code_view_select_all(CodeView& view, const Document& document);
 // Replace part of the text, with the cursor after it.
 void code_view_replace(CodeView& view, Document& document, int start, int end,
                        std::string_view text);
+
+// Draw a line of code in its colours, in the current font, up to right.
+void code_view_draw_text(ImDrawList* draw, ImVec2 position, const std::string& text,
+                         const SymbolIndex& index, float right);
 
 // The column of an offset as people count it: tabs and wide letters take more than one.
 int code_view_column(const Document& document, int offset);

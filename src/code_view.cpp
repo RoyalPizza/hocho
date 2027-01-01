@@ -13,10 +13,10 @@
 #include <cstdio>
 
 constexpr int TAB_WIDTH = 4;
-constexpr float LINE_SPACING = 1.3f; // line height, as a factor of the font size
+constexpr float LINE_SPACING = 1.04f; // line height, as a factor of the font's own
 constexpr int WHEEL_LINES = 3;
 constexpr int MIN_NUMBER_DIGITS = 4;
-constexpr float GUTTER_GAP = 1.0f; // around the line numbers, in letters
+constexpr float GUTTER_GAP = 1.6f; // around the line numbers, in letters
 constexpr float FOLD_WIDTH = 1.8f; // of the fold arrows, in letters
 constexpr int REVEAL_MARGIN = 3;   // lines kept between the cursor and the edge
 constexpr int REVEAL_COLUMNS = 6;
@@ -24,10 +24,16 @@ constexpr double BLINK_SECONDS = 0.5;
 constexpr double BLINK_STOP_SECONDS = 10.0; // then it stays on, and the app can sleep
 constexpr int COMPLETION_ROWS = 10;
 constexpr int MIN_COMPLETION_PREFIX = 2;
-constexpr float COMPLETION_WIDTH = 46.0f; // in letters
+constexpr float COMPLETION_WIDTH = 52.0f; // in letters
 constexpr int MAX_BRACE_SEARCH = 200000;
 constexpr float CURSOR_WIDTH = 2.0f;
 constexpr float SQUIGGLE_SIZE = 2.0f;
+constexpr float MAP_WIDTH = 64.0f; // at 100%
+constexpr float MAP_LINE_HEIGHT = 2.0f;
+constexpr float MAP_LETTER_WIDTH = 0.6f;
+constexpr ImU32 MAP_ALPHA = 200;
+constexpr int MAX_BRACKET_SEARCH = 20000; // bytes each way
+constexpr int MAX_GUIDE_COLUMNS = 200;
 
 // Sizes and places for this frame.
 struct Layout
@@ -71,9 +77,15 @@ static void update_hint(CodeView& view, Document& document, const CodeViewInput&
 static void scroll(CodeView& view, Document& document, const Layout& layout);
 static void draw_lines(CodeView& view, Document& document, const Layout& layout,
                        const CodeViewInput& input, bool is_focused);
+static void draw_map(CodeView& view, Document& document, const Layout& layout,
+                     const CodeViewInput& input, ImVec2 min, ImVec2 max);
+static void update_map(CodeView& view, Document& document, const Layout& layout, int first_row,
+                       int row_count, float scale);
+static void find_brackets(const Document& document, int cursor, int& bracket, int& pair);
 static size_t first_fold_at(const Document& document, int line);
 static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view line, ImVec2 origin,
-                      const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code);
+                      const std::vector<Token>& tokens, const SymbolIndex& index, int own_file,
+                      bool is_code);
 static void draw_run(ImDrawList* draw, const Layout& layout, std::string_view line, int start,
                      int end, int& byte, int& column, ImVec2 origin, ImU32 color);
 static void draw_range(ImDrawList* draw, const Layout& layout, std::string_view line,
@@ -81,7 +93,7 @@ static void draw_range(ImDrawList* draw, const Layout& layout, std::string_view 
 static void draw_squiggle(ImDrawList* draw, float x, float end_x, float y, float scale,
                           ImU32 color);
 static ImU32 token_color(std::string_view line, const std::vector<Token>& tokens, size_t i,
-                         const SymbolIndex& index);
+                         const SymbolIndex& index, int own_file);
 static void draw_completion(CodeView& view, Document& document, const Layout& layout);
 static void draw_hint(const CodeView& view, const Document& document, const Layout& layout);
 static ImVec2 screen_position(const CodeView& view, const Document& document, const Layout& layout,
@@ -110,7 +122,8 @@ CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeView
 
     ImGui::PushFont(input.font, input.font_size);
     Layout layout;
-    float scrollbar = ImGui::GetStyle().ScrollbarSize;
+    float scrollbar = input.is_map_shown ? floorf(MAP_WIDTH * ImGui::GetStyle().FontScaleDpi)
+                                         : ImGui::GetStyle().ScrollbarSize;
     ImVec2 region = ImGui::GetContentRegionAvail();
     ImVec2 size(std::max(region.x - scrollbar, 1.0f), std::max(region.y, 1.0f));
     make_layout(layout, document, input, size);
@@ -156,11 +169,17 @@ CodeViewResult code_view_draw(CodeView& view, Document& document, const CodeView
     scroll(view, document, layout);
     draw_lines(view, document, layout, input, result.is_focused);
 
-    ImGuiWindow* window = ImGui::GetCurrentWindow();
     ImRect bar(ImVec2(layout.max.x, layout.min.y), ImVec2(layout.max.x + scrollbar, layout.max.y));
-    ImS64 content = (ImS64)((double)layout.row_count * layout.line_height + size.y / 2.0f);
-    ImGui::ScrollbarEx(bar, window->GetID("##scrollbar"), ImGuiAxis_Y, &view.scroll_y,
-                       (ImS64)size.y, std::max(content, (ImS64)size.y));
+    if (input.is_map_shown)
+    {
+        draw_map(view, document, layout, input, bar.Min, bar.Max);
+    }
+    else
+    {
+        ImS64 content = (ImS64)((double)layout.row_count * layout.line_height + size.y / 2.0f);
+        ImGui::ScrollbarEx(bar, ImGui::GetCurrentWindow()->GetID("##scrollbar"), ImGuiAxis_Y,
+                           &view.scroll_y, (ImS64)size.y, std::max(content, (ImS64)size.y));
+    }
 
     if (view.hint.is_open && !view.completion.is_open)
     {
@@ -343,7 +362,7 @@ static void make_layout(Layout& layout, Document& document, const CodeViewInput&
     layout.font = input.font;
     layout.font_size = ImGui::GetFontSize();
     layout.char_width = ImGui::GetFontBaked()->GetCharAdvance('0');
-    layout.line_height = floorf(layout.font_size * LINE_SPACING);
+    layout.line_height = ceilf(layout.font_size * LINE_SPACING);
     int digits = 1;
     for (int count = text_buffer_line_count(document.buffer); count >= 10; count /= 10)
     {
@@ -607,7 +626,7 @@ static void handle_mouse(CodeView& view, Document& document, const Layout& layou
     }
     if (ImGui::BeginPopupContextItem("##code menu"))
     {
-        ImGui::PushFont(ImGui::GetIO().FontDefault, 17.0f);
+        ImGui::PushFont(ImGui::GetIO().FontDefault, INTERFACE_FONT_SIZE);
         if (ImGui::MenuItem("Go to definition", "Ctrl+click"))
         {
             int start = 0;
@@ -1203,22 +1222,31 @@ static void draw_completion(CodeView& view, Document& document, const Layout& la
         switch (suggestion.kind)
         {
             case SymbolKind::NAMESPACE:
+                color = colors.name_space;
+                break;
             case SymbolKind::STRUCT:
-            case SymbolKind::ENUM:
-            case SymbolKind::TYPEDEF:
                 color = colors.type;
+                break;
+            case SymbolKind::ENUM:
+                color = colors.enum_type;
+                break;
+            case SymbolKind::TYPEDEF:
+                color = colors.type_alias;
                 break;
             case SymbolKind::FUNCTION:
                 color = colors.function;
                 break;
             case SymbolKind::ENUM_MEMBER:
-                color = colors.number;
+                color = colors.enum_value;
                 break;
             case SymbolKind::MACRO:
                 color = suggestion.is_keyword ? colors.keyword : colors.macro;
                 break;
             case SymbolKind::VARIABLE:
+                color = colors.variable;
+                break;
             case SymbolKind::MEMBER:
+                color = colors.member;
                 break;
         }
         draw->PushClipRect(row, ImVec2(row_end.x - padding, row_end.y), true);
@@ -1336,6 +1364,27 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
     std::string scratch;
     std::vector<Token> tokens;
     const Diagnostic* hovered = nullptr;
+    int own_file = symbol_index_file(*input.index, document.path);
+    int guide_columns = 0; // of the last line with text, for the blank ones after it
+    int guide_width = document.indent == "\t" ? TAB_WIDTH : (int)document.indent.size();
+
+    // The name the cursor is on, to mark its other places, and the pair of a bracket beside it
+    std::string symbol;
+    if (select_start == select_end && is_focused && document.is_code)
+    {
+        int start = 0;
+        int end = 0;
+        word_around(document, view.cursor, start, end);
+        bool is_name = end > start && lexer_is_name(text_buffer_at(document.buffer, start)) &&
+                       end - start < MAX_LEXED_LINE;
+        symbol = is_name ? text_buffer_range(document.buffer, start, end) : "";
+    }
+    int bracket = -1;
+    int pair = -1;
+    if (is_focused)
+    {
+        find_brackets(document, view.cursor, bracket, pair);
+    }
     bool is_mouse_here = ImGui::IsWindowHovered() && io.MousePos.x >= layout.gutter_right;
 
     for (int row = first_row; row <= last_row; row++)
@@ -1352,15 +1401,52 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
         int line_start = text_buffer_line_start(document.buffer, line);
         int line_end = line_start + (int)text.size();
 
+        tokens.clear();
+        bool is_plain = !document.is_code || text.size() > (size_t)MAX_LEXED_LINE;
+        if (!is_plain)
+        {
+            lexer_line(text, state, tokens);
+        }
+
         // Behind the text
-        draw->PushClipRect(ImVec2(layout.gutter_right, layout.min.y), layout.max, true);
+        draw->PushClipRect(ImVec2(layout.text_x - 2.0f, layout.min.y), layout.max, true);
         if (line == cursor_line && select_start == select_end)
         {
-            draw->AddRectFilled(ImVec2(layout.gutter_right, y),
+            draw->AddRectFilled(ImVec2(layout.text_x - 2.0f, y),
                                 ImVec2(layout.max.x, y + layout.line_height), colors.current_line);
         }
-        draw->PopClipRect();
-        draw->PushClipRect(ImVec2(layout.text_x - 2.0f, layout.min.y), layout.max, true);
+        size_t first_letter = text.find_first_not_of(" \t\r");
+        if (first_letter != std::string_view::npos)
+        {
+            // No more than one step deeper than before: the rest is lining things up
+            int columns = column_at(text, (int)first_letter);
+            guide_columns =
+                row == first_row ? columns : std::min(columns, guide_columns + guide_width);
+            guide_columns = std::min(guide_columns, MAX_GUIDE_COLUMNS);
+        }
+        for (int column = guide_width; column < guide_columns; column += guide_width)
+        {
+            float x = floorf(origin.x + (float)column * layout.char_width) + 0.5f;
+            draw->AddLine(ImVec2(x, y), ImVec2(x, y + layout.line_height), colors.indent_line);
+        }
+        for (const Token& token : tokens)
+        {
+            if (!symbol.empty() && token.kind == TokenKind::IDENTIFIER &&
+                text.substr((size_t)token.start, (size_t)token.len) == symbol)
+            {
+                draw_range(draw, layout, text, origin, token.start, token.start + token.len, false,
+                           colors.symbol_highlight);
+            }
+        }
+        const int brackets[] = { bracket, pair };
+        for (int place : brackets)
+        {
+            if (pair >= 0 && place >= line_start && place < line_end)
+            {
+                draw_range(draw, layout, text, origin, place - line_start, place - line_start + 1,
+                           false, colors.bracket_highlight);
+            }
+        }
         if (input.matches != nullptr)
         {
             auto match = std::lower_bound(input.matches->begin(), input.matches->end(),
@@ -1392,14 +1478,27 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
         }
 
         // The text
-        tokens.clear();
-        bool is_plain = !document.is_code || text.size() > (size_t)MAX_LEXED_LINE;
-        if (!is_plain)
-        {
-            lexer_line(text, state, tokens);
-        }
         draw_code(draw, layout, text, ImVec2(origin.x, origin.y + text_offset), tokens,
-                  *input.index, !is_plain);
+                  *input.index, own_file, !is_plain);
+
+        // Selected text, where the theme has a colour for it, goes over the coloured one
+        bool is_bright = colors.selection_text != 0 && (is_focused || input.matches != nullptr);
+        if (is_bright && select_start < line_end && select_end > line_start &&
+            select_start < select_end)
+        {
+            int from = std::max(select_start, line_start) - line_start;
+            int to = std::min(select_end, line_end) - line_start;
+            float x = origin.x + (float)column_at(text, from) * layout.char_width;
+            float end_x = origin.x + (float)column_at(text, to) * layout.char_width;
+            draw->PushClipRect(ImVec2(x, y), ImVec2(end_x, y + layout.line_height), true);
+            draw->AddRectFilled(ImVec2(x, y), ImVec2(end_x, y + layout.line_height),
+                                colors.selection);
+            int byte = 0;
+            int column = 0;
+            draw_run(draw, layout, text, from, to, byte, column,
+                     ImVec2(origin.x, origin.y + text_offset), colors.selection_text);
+            draw->PopClipRect();
+        }
 
         for (const Diagnostic& diagnostic : document.diagnostics)
         {
@@ -1488,7 +1587,7 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
                           y + layout.line_height / 2.0f);
             bool is_near = ImGui::IsWindowHovered() && io.MousePos.x < layout.text_x;
             ImU32 color =
-                document.folds[fold].is_folded || is_near ? colors.text_dim : colors.border;
+                document.folds[fold].is_folded || is_near ? colors.text_dim : colors.indent_line;
             if (document.folds[fold].is_folded)
             {
                 draw->AddTriangleFilled(ImVec2(center.x - size * 0.6f, center.y - size),
@@ -1514,10 +1613,235 @@ static void draw_lines(CodeView& view, Document& document, const Layout& layout,
 
     if (hovered != nullptr)
     {
-        ImGui::PushFont(io.FontDefault, 17.0f);
+        ImGui::PushFont(io.FontDefault, INTERFACE_FONT_SIZE);
         ImGui::SetTooltip("%s", hovered->message.c_str());
         ImGui::PopFont();
     }
+}
+
+// The code itself as a scrollbar: every line two pixels high, with what was found and what is
+// wrong marked on it. In a long file it moves along, more slowly than the text.
+static void draw_map(CodeView& view, Document& document, const Layout& layout,
+                     const CodeViewInput& input, ImVec2 min, ImVec2 max)
+{
+    const ThemeColors& colors = theme_colors();
+    ImDrawList* draw = ImGui::GetWindowDrawList();
+    float scale = ImGui::GetStyle().FontScaleDpi;
+    float row_height = MAP_LINE_HEIGHT * scale;
+    float height = max.y - min.y;
+    double view_rows = (double)height / layout.line_height;
+    double furthest = std::max((double)layout.row_count + view_rows / 2.0 - view_rows, 0.0);
+    double fitting = height / row_height;
+    double overflow = std::max((double)layout.row_count - fitting, 0.0);
+    double box_height = view_rows * row_height;
+    double track = furthest > 0.0 ? (furthest - overflow) * row_height : 0.0; // the box's way
+
+    ImGui::SetCursorScreenPos(min);
+    ImGui::InvisibleButton("##map", ImVec2(max.x - min.x, height));
+    double top = (double)view.scroll_y / layout.line_height;
+    if (ImGui::IsItemActive() && track > 0.0)
+    {
+        // The box comes to the mouse, and then follows it
+        double box_top = ImGui::GetIO().MousePos.y - min.y - box_height / 2.0;
+        top = std::clamp(box_top / track, 0.0, 1.0) * furthest;
+        view.scroll_y = (ImS64)(top * layout.line_height);
+    }
+    if (ImGui::IsItemHovered() && ImGui::GetIO().MouseWheel != 0.0f)
+    {
+        view.scroll_y -= (ImS64)(ImGui::GetIO().MouseWheel * WHEEL_LINES * layout.line_height);
+    }
+
+    double part = furthest > 0.0 ? std::clamp(top / furthest, 0.0, 1.0) : 0.0;
+    double first = part * overflow;
+    int first_row = (int)first;
+    update_map(view, document, layout, first_row, (int)fitting + 2, scale);
+    draw->PushClipRect(min, max, true);
+    draw->AddRectFilled(min, max, colors.code_background);
+    float shift = min.y - (float)((first - first_row) * row_height);
+    float box_y = min.y + (float)((top - first) * row_height);
+    bool is_near = ImGui::IsItemHovered() || ImGui::IsItemActive();
+    draw->AddRectFilled(ImVec2(min.x, box_y), ImVec2(max.x, box_y + (float)box_height),
+                        (colors.text & 0x00FFFFFF) | ((is_near ? 36u : 20u) << IM_COL32_A_SHIFT));
+    float left = min.x + 4.0f * scale;
+    for (const MapRun& run : view.map.runs)
+    {
+        float y = shift + (float)run.row * row_height;
+        draw->AddRectFilled(ImVec2(left + run.start, y),
+                            ImVec2(left + run.end, y + std::max(row_height - scale, 1.0f)),
+                            run.color);
+    }
+
+    // Marks for what was found, and for errors, across the whole width
+    int last_row = first_row + (int)fitting + 1;
+    if (input.matches != nullptr)
+    {
+        int from_line = line_from_row(layout, first_row);
+        int from = from_line < text_buffer_line_count(document.buffer)
+                       ? text_buffer_line_start(document.buffer, from_line)
+                       : text_buffer_size(document.buffer);
+        auto match = std::lower_bound(input.matches->begin(), input.matches->end(), from);
+        int drawn = -1;
+        for (; match != input.matches->end(); ++match)
+        {
+            int row = row_from_line(layout, text_buffer_line_of(document.buffer, *match));
+            if (row > last_row)
+            {
+                break;
+            }
+            float y = shift + (float)(row - first_row) * row_height;
+            if (row != drawn)
+            {
+                draw->AddRectFilled(ImVec2(min.x, y), ImVec2(max.x, y + row_height),
+                                    (colors.accent & 0x00FFFFFF) | (170u << IM_COL32_A_SHIFT));
+            }
+            drawn = row;
+        }
+    }
+    for (const Diagnostic& diagnostic : document.diagnostics)
+    {
+        int row = row_from_line(layout, diagnostic.line);
+        if (row >= first_row && row <= last_row)
+        {
+            float y = shift + (float)(row - first_row) * row_height;
+            draw->AddRectFilled(ImVec2(min.x, y), ImVec2(max.x, y + row_height),
+                                diagnostic.is_error ? colors.error : colors.warning);
+        }
+    }
+    draw->PopClipRect();
+}
+
+// Work out the coloured strokes of the map, when the text or the part that shows has changed.
+static void update_map(CodeView& view, Document& document, const Layout& layout, int first_row,
+                       int row_count, float scale)
+{
+    CodeMap& map = view.map;
+    bool is_same = map.version == document.buffer.version && map.first_row == first_row &&
+                   map.row_count == row_count && map.total_rows == layout.row_count &&
+                   map.scale == scale && map.keyword_color == theme_colors().keyword &&
+                   map.parsed_version == document.parsed_version;
+    if (is_same)
+    {
+        return;
+    }
+    map.version = document.buffer.version;
+    map.parsed_version = document.parsed_version;
+    map.first_row = first_row;
+    map.row_count = row_count;
+    map.total_rows = layout.row_count;
+    map.scale = scale;
+    map.keyword_color = theme_colors().keyword;
+    map.runs.clear();
+
+    float letter = MAP_LETTER_WIDTH * scale;
+    std::string scratch;
+    std::vector<Token> tokens;
+    int line_count = text_buffer_line_count(document.buffer);
+    for (int i = 0; i < row_count && first_row + i < layout.row_count; i++)
+    {
+        int line = line_from_row(layout, first_row + i);
+        if (line >= line_count)
+        {
+            break;
+        }
+        std::string_view text = text_buffer_line(document.buffer, line, scratch);
+        if (text.size() > (size_t)MAX_LEXED_LINE)
+        {
+            map.runs.push_back({ i, 0.0f, MAP_WIDTH * scale, theme_colors().text_dim });
+            continue;
+        }
+        tokens.clear();
+        if (document.is_code)
+        {
+            lexer_line(text, document_line_state(document, line), tokens);
+        }
+        else if (size_t start = text.find_first_not_of(" \t"); start != std::string_view::npos)
+        {
+            tokens.push_back(
+                { (int)start, (int)(text.size() - start), TokenKind::IDENTIFIER, false });
+        }
+        int byte = 0;
+        int column = 0;
+        for (size_t k = 0; k < tokens.size(); k++)
+        {
+            const Token& token = tokens[k];
+            while (byte < token.start)
+            {
+                int len = byte_length(text, byte);
+                column += char_columns(text, byte, len, column);
+                byte += len;
+            }
+            bool is_call = token.kind == TokenKind::IDENTIFIER && k + 1 < tokens.size() &&
+                           text[(size_t)tokens[k + 1].start] == '(';
+            ImU32 color = is_call ? theme_colors().function : theme_token_color(token.kind);
+            color = (color & 0x00FFFFFF) | (MAP_ALPHA << IM_COL32_A_SHIFT);
+            float start = (float)column * letter;
+            float end = start + (float)token.len * letter;
+            bool is_joined = !map.runs.empty() && map.runs.back().row == i &&
+                             map.runs.back().color == color &&
+                             start - map.runs.back().end < letter * 1.5f;
+            if (is_joined)
+            {
+                map.runs.back().end = end;
+            }
+            else if (start < MAP_WIDTH * scale)
+            {
+                map.runs.push_back({ i, start, end, color });
+            }
+        }
+    }
+}
+
+// The bracket just before or after the cursor, and its partner; -1 if there is none near. Doesn't
+// look at strings or comments.
+static void find_brackets(const Document& document, int cursor, int& bracket, int& pair)
+{
+    constexpr std::string_view OPEN = "([{";
+    constexpr std::string_view CLOSE = ")]}";
+    const TextBuffer& buffer = document.buffer;
+    int size = text_buffer_size(buffer);
+    const int places[] = { cursor - 1, cursor };
+    for (int place : places)
+    {
+        if (place < 0 || place >= size)
+        {
+            continue;
+        }
+        char c = text_buffer_at(buffer, place);
+        size_t open = OPEN.find(c);
+        size_t close = CLOSE.find(c);
+        if (open == std::string_view::npos && close == std::string_view::npos)
+        {
+            continue;
+        }
+        int step = open != std::string_view::npos ? 1 : -1;
+        char partner = step > 0 ? CLOSE[open] : OPEN[close];
+        int depth = 0;
+        for (int i = place; i >= 0 && i < size && abs(i - place) < MAX_BRACKET_SEARCH; i += step)
+        {
+            char here = text_buffer_at(buffer, i);
+            depth += here == c ? 1 : here == partner ? -1 : 0;
+            if (depth == 0)
+            {
+                bracket = place;
+                pair = i;
+                return;
+            }
+        }
+    }
+}
+
+void code_view_draw_text(ImDrawList* draw, ImVec2 position, const std::string& text,
+                         const SymbolIndex& index, float right)
+{
+    Layout layout;
+    layout.font = ImGui::GetFont();
+    layout.font_size = ImGui::GetFontSize();
+    layout.char_width = ImGui::GetFontBaked()->GetCharAdvance('0');
+    layout.text_x = position.x;
+    layout.max = ImVec2(right, position.y);
+    std::vector<Token> tokens;
+    lexer_line(text, LexState{}, tokens);
+    draw_code(draw, layout, text, position, tokens, index, -1, true);
 }
 
 // The first fold that starts at or after a line.
@@ -1541,7 +1865,8 @@ static size_t first_fold_at(const Document& document, int line)
 }
 
 static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view line, ImVec2 origin,
-                      const std::vector<Token>& tokens, const SymbolIndex& index, bool is_code)
+                      const std::vector<Token>& tokens, const SymbolIndex& index, int own_file,
+                      bool is_code)
 {
     int byte = 0;
     int column = 0;
@@ -1554,7 +1879,7 @@ static void draw_code(ImDrawList* draw, const Layout& layout, std::string_view l
     for (size_t i = 0; i < tokens.size(); i++)
     {
         draw_run(draw, layout, line, tokens[i].start, tokens[i].start + tokens[i].len, byte,
-                 column, origin, token_color(line, tokens, i, index));
+                 column, origin, token_color(line, tokens, i, index, own_file));
     }
 }
 
@@ -1629,9 +1954,10 @@ static void draw_squiggle(ImDrawList* draw, float x, float end_x, float y, float
     }
 }
 
-// Names get the colour of what they mean: a call, a type or a macro.
+// Names get the colour of what they mean. own_file is the file's number in the index: a struct's
+// own members are recognised where they are declared.
 static ImU32 token_color(std::string_view line, const std::vector<Token>& tokens, size_t i,
-                         const SymbolIndex& index)
+                         const SymbolIndex& index, int own_file)
 {
     const Token& token = tokens[i];
     if (token.kind != TokenKind::IDENTIFIER)
@@ -1639,34 +1965,69 @@ static ImU32 token_color(std::string_view line, const std::vector<Token>& tokens
         return theme_token_color(token.kind);
     }
     const ThemeColors& colors = theme_colors();
+    char before = i > 0 ? line[(size_t)tokens[i - 1].start] : ' ';
+    bool is_pair_before = i > 0 && tokens[i - 1].len == 2;
     bool is_member =
-        i > 0 && (line[(size_t)tokens[i - 1].start] == '.' ||
-                  (tokens[i - 1].len == 2 && line[(size_t)tokens[i - 1].start] == '-'));
+        (before == '.' && tokens[i - 1].len == 1) || (before == '-' && is_pair_before);
     bool is_call = i + 1 < tokens.size() && line[(size_t)tokens[i + 1].start] == '(';
-    const std::vector<SymbolRef>* refs =
-        is_member ? nullptr
-                  : symbol_index_find(index, line.substr((size_t)token.start, (size_t)token.len));
-    if (refs != nullptr)
+    bool is_scope = i + 1 < tokens.size() && tokens[i + 1].len == 2 &&
+                    line[(size_t)tokens[i + 1].start] == ':';
+    if (is_member)
     {
-        SymbolKind kind = symbol_index_symbol(index, symbol_index_best(index, *refs)).kind;
-        switch (kind)
+        return is_call ? colors.member_function : colors.member;
+    }
+
+    std::string_view name = line.substr((size_t)token.start, (size_t)token.len);
+    const std::vector<SymbolRef>* refs = symbol_index_find(index, name);
+    if (refs == nullptr)
+    {
+        if (name.size() > 2 && name.substr(name.size() - 2) == "_t" && !is_call)
         {
-            case SymbolKind::STRUCT:
-            case SymbolKind::ENUM:
-            case SymbolKind::TYPEDEF:
-            case SymbolKind::NAMESPACE:
-                return colors.type;
-            case SymbolKind::MACRO:
-                return colors.macro;
-            case SymbolKind::ENUM_MEMBER:
-                return colors.number;
-            case SymbolKind::FUNCTION:
-            case SymbolKind::VARIABLE:
-            case SymbolKind::MEMBER:
-                break;
+            return colors.type_alias; // size_t, uint32_t
+        }
+        bool is_standard =
+            before == ':' && is_pair_before && i > 1 &&
+            line.substr((size_t)tokens[i - 2].start, (size_t)tokens[i - 2].len) == "std";
+        return is_scope      ? colors.name_space
+               : is_call     ? colors.function
+               : is_standard ? colors.type
+                             : colors.variable;
+    }
+    const Symbol& symbol = symbol_index_symbol(index, symbol_index_best(index, *refs));
+    switch (symbol.kind)
+    {
+        case SymbolKind::STRUCT:
+            return colors.type;
+        case SymbolKind::ENUM:
+            return colors.enum_type;
+        case SymbolKind::TYPEDEF:
+            return colors.type_alias;
+        case SymbolKind::NAMESPACE:
+            return colors.name_space;
+        case SymbolKind::MACRO:
+            return colors.macro;
+        case SymbolKind::ENUM_MEMBER:
+            return colors.enum_value;
+        case SymbolKind::FUNCTION:
+        case SymbolKind::VARIABLE:
+        case SymbolKind::MEMBER:
+            break;
+    }
+    if (is_call)
+    {
+        return colors.function;
+    }
+    constexpr size_t MAX_CHECKED = 32;
+    for (size_t k = 0; k < refs->size() && k < MAX_CHECKED; k++)
+    {
+        const Symbol& own = symbol_index_symbol(index, (*refs)[k]);
+        if ((*refs)[k].file == own_file && own.kind == SymbolKind::MEMBER &&
+            own.column == token.start)
+        {
+            return colors.member;
         }
     }
-    return is_call ? colors.function : colors.text;
+    return colors.variable;
 }
 
 // -------------------------------------------------------------------------

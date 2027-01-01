@@ -31,10 +31,101 @@ struct Palette
     uint32_t macro = 0;
     uint32_t error = 0;
     uint32_t warning = 0;
+
+    // 0: worked out from the ones above
+    uint32_t code_background = 0;
+    uint32_t code_text = 0;
+    uint32_t current_line = 0;
+    uint32_t selection = 0;
+    uint32_t selection_text = 0;
+    uint32_t match = 0;
+    uint32_t symbol_highlight = 0;
+    uint32_t bracket_highlight = 0;
+    uint32_t cursor = 0;
+    uint32_t line_number = 0;
+    uint32_t comment = 0;
+    uint32_t punctuation = 0;
+    uint32_t type_keyword = 0;
+    uint32_t enum_type = 0;
+    uint32_t enum_value = 0;
+    uint32_t type_alias = 0;
+    uint32_t name_space = 0;
+    uint32_t member_function = 0;
+    uint32_t variable = 0;
+    uint32_t member = 0;
+    uint32_t list = 0;
+    uint32_t list_selected = 0;
+    uint32_t tab_active = 0;
+    uint32_t tab_inactive = 0;
+    uint32_t menu = 0;
+    uint32_t menu_highlight = 0;
+    uint32_t scrollbar = 0;
+    uint32_t source_file = 0;
+    uint32_t header_file = 0;
+    uint32_t folder = 0;
+    uint32_t success = 0;
+    uint32_t button = 0;
 };
 
-// Indexed by Theme. Matsuri's code is coloured like its lanterns.
+// Indexed by Theme. Sunset has the values of the scheme of that name that comes with the 10x
+// editor. Matsuri's code is coloured like its lanterns.
 constexpr Palette PALETTES[THEME_COUNT] = {
+    { .name = "Sunset",
+      .key = "sunset",
+      .window = 0x2F2D28,
+      .panel = 0x2F2D28,
+      .title_bar = 0x2F2D28,
+      .frame = 0x1E1D1A,
+      .frame_hover = 0x45423A,
+      .border = 0x45433C,
+      .text = 0xE6E4DF,
+      .text_disabled = 0x8F8C84,
+      .accent = 0xC8883A,
+      .accent_soft = 0x2B537D,
+      .tab = 0x2F2D28,
+      .tab_selected = 0x9C6B17,
+      .rounding = 0.0f,
+      .keyword = 0x73BEDC,
+      .type = 0xE7857C,
+      .function = 0xFFC882,
+      .number = 0xC8C8C8,
+      .string = 0xC8D2DC,
+      .directive = 0xAABE8C,
+      .macro = 0xAABE8C,
+      .error = 0xF0605A,
+      .warning = 0xE6C86E,
+      .code_background = 0x222222,
+      .code_text = 0xD0D0D0,
+      .current_line = 0x3B2F26,
+      .selection = 0xDCDC5A,
+      .selection_text = 0x010101,
+      .match = 0x5F5819,
+      .symbol_highlight = 0x551E14,
+      .bracket_highlight = 0x57572D,
+      .cursor = 0xFFFFC8,
+      .line_number = 0x646464,
+      .comment = 0x969696,
+      .punctuation = 0xC8C8C8,
+      .type_keyword = 0x73BEDC,
+      .enum_type = 0xB477B9,
+      .enum_value = 0xE6AAC8,
+      .type_alias = 0x82DCF4,
+      .name_space = 0xC8AADC,
+      .member_function = 0xF9A768,
+      .variable = 0xA5DCFF,
+      .member = 0x88A8F8,
+      .list = 0x1B1A18,
+      .list_selected = 0x2B537D,
+      .tab_active = 0x9C6B17,
+      .tab_inactive = 0x535346,
+      .menu = 0x231E14,
+      .menu_highlight = 0xB47828,
+      .scrollbar = 0x505050,
+      .source_file = 0x78AAF0,
+      .header_file = 0x7FA3CE,
+      .folder = 0xFFDB4F,
+      .success = 0x8CC265,
+      .button = 0x45423A },
     { .name = "Matsuri",
       .key = "matsuri",
       .window = 0x1E2235,
@@ -136,10 +227,11 @@ constexpr Palette PALETTES[THEME_COUNT] = {
 };
 
 constexpr float FRAME_PADDING_X = 8.0f;
-constexpr float FRAME_PADDING_Y = 5.0f;
+constexpr float FRAME_PADDING_Y = 4.0f;
 constexpr float ITEM_SPACING_X = 8.0f;
-constexpr float ITEM_SPACING_Y = 6.0f;
-constexpr float WINDOW_PADDING = 14.0f;
+constexpr float ITEM_SPACING_Y = 5.0f;
+constexpr float WINDOW_PADDING = 12.0f;
+constexpr float SCROLLBAR_SIZE = 12.0f;
 constexpr float MODAL_DIM = 0.35f;
 constexpr float SCROLLBAR_GRAB_MIX = 0.3f;
 constexpr float CURRENT_LINE_MIX = 0.45f; // from the background toward the fields' colour
@@ -148,6 +240,8 @@ constexpr float SELECTION_INACTIVE_MIX = 0.14f;
 constexpr float MATCH_MIX = 0.3f;
 constexpr float LINE_NUMBER_MIX = 0.6f;
 constexpr float PUNCTUATION_MIX = 0.75f;
+constexpr float SYMBOL_MIX = 0.2f;
+constexpr float INDENT_LINE_MIX = 0.1f;
 
 static ThemeColors colors;
 
@@ -155,6 +249,8 @@ static void apply_palette(const Palette& palette, ImGuiStyle& style);
 static ImVec4 rgb(uint32_t value);
 static ImVec4 mix(ImVec4 a, ImVec4 b, float t);
 static ImU32 mix_u32(uint32_t a, uint32_t b, float t);
+static ImU32 solid(uint32_t value);
+static uint32_t or_else(uint32_t value, uint32_t fallback);
 
 const char* theme_name(Theme theme)
 {
@@ -188,38 +284,77 @@ void theme_apply(Theme theme, float dpi_scale)
     style.ScaleAllSizes(dpi_scale);
     style.FontScaleDpi = dpi_scale;
 
-    uint32_t background = palette.is_light ? palette.frame : palette.window;
+    uint32_t background =
+        or_else(palette.code_background, palette.is_light ? palette.frame : palette.window);
+    uint32_t text = or_else(palette.code_text, palette.text);
     colors = ThemeColors{};
     colors.is_light = palette.is_light;
-    colors.title_bar = mix_u32(palette.title_bar, palette.title_bar, 0.0f);
-    colors.code_background = mix_u32(background, background, 0.0f);
-    colors.current_line = mix_u32(background, palette.frame_hover, CURRENT_LINE_MIX);
-    colors.selection = mix_u32(background, palette.accent, SELECTION_MIX);
+    colors.title_bar = solid(palette.title_bar);
+    colors.code_background = solid(background);
+    colors.margin = colors.code_background;
+    colors.current_line = palette.current_line != 0
+                              ? solid(palette.current_line)
+                              : mix_u32(background, palette.frame_hover, CURRENT_LINE_MIX);
+    colors.selection = palette.selection != 0 ? solid(palette.selection)
+                                              : mix_u32(background, palette.accent, SELECTION_MIX);
+    colors.selection_text = palette.selection_text != 0 ? solid(palette.selection_text) : 0;
     colors.selection_inactive = mix_u32(background, palette.accent, SELECTION_INACTIVE_MIX);
-    colors.match = mix_u32(background, palette.warning, MATCH_MIX);
-    colors.line_number = mix_u32(background, palette.text_disabled, LINE_NUMBER_MIX);
-    colors.line_number_current = mix_u32(palette.text, palette.text, 0.0f);
-    colors.cursor = mix_u32(palette.accent, palette.accent, 0.0f);
-    colors.text = mix_u32(palette.text, palette.text, 0.0f);
-    colors.text_dim = mix_u32(palette.text_disabled, palette.text_disabled, 0.0f);
-    colors.border = mix_u32(palette.border, palette.border, 0.0f);
-    colors.panel = mix_u32(palette.panel, palette.panel, 0.0f);
+    colors.match = palette.match != 0 ? solid(palette.match)
+                                      : mix_u32(background, palette.warning, MATCH_MIX);
+    colors.symbol_highlight = palette.symbol_highlight != 0
+                                  ? solid(palette.symbol_highlight)
+                                  : mix_u32(background, palette.accent, SYMBOL_MIX);
+    colors.bracket_highlight = palette.bracket_highlight != 0
+                                   ? solid(palette.bracket_highlight)
+                                   : mix_u32(background, palette.warning, SYMBOL_MIX);
+    colors.indent_line = mix_u32(background, text, INDENT_LINE_MIX);
+    colors.line_number = palette.line_number != 0
+                             ? solid(palette.line_number)
+                             : mix_u32(background, palette.text_disabled, LINE_NUMBER_MIX);
+    colors.line_number_current = solid(text);
+    colors.cursor = solid(or_else(palette.cursor, palette.accent));
+    colors.text = solid(palette.text);
+    colors.text_dim = solid(palette.text_disabled);
+    colors.border = solid(palette.border);
+    colors.panel = solid(palette.panel);
     colors.row_hover = mix_u32(palette.panel, palette.frame_hover, 0.6f);
-    colors.folder = mix_u32(palette.panel, palette.warning, 0.75f);
-    colors.folder_dark = mix_u32(palette.panel, palette.warning, 0.45f);
-    colors.accent = colors.cursor;
-    colors.error = mix_u32(palette.error, palette.error, 0.0f);
-    colors.warning = mix_u32(palette.warning, palette.warning, 0.0f);
-    colors.success = mix_u32(palette.string, palette.string, 0.0f);
-    colors.keyword = mix_u32(palette.keyword, palette.keyword, 0.0f);
-    colors.type = mix_u32(palette.type, palette.type, 0.0f);
-    colors.function = mix_u32(palette.function, palette.function, 0.0f);
-    colors.number = mix_u32(palette.number, palette.number, 0.0f);
-    colors.string = colors.success;
-    colors.comment = colors.text_dim;
-    colors.directive = mix_u32(palette.directive, palette.directive, 0.0f);
-    colors.macro = mix_u32(palette.macro, palette.macro, 0.0f);
-    colors.punctuation = mix_u32(background, palette.text, PUNCTUATION_MIX);
+    colors.accent = solid(palette.accent);
+    colors.error = solid(palette.error);
+    colors.warning = solid(palette.warning);
+    colors.success = solid(or_else(palette.success, palette.string));
+    colors.list = solid(or_else(palette.list, background));
+    colors.list_selected = solid(or_else(palette.list_selected, palette.accent_soft));
+    colors.tab_active = solid(or_else(palette.tab_active, palette.tab_selected));
+    colors.tab_inactive =
+        palette.tab_inactive != 0
+            ? solid(palette.tab_inactive)
+            : mix_u32(palette.panel, or_else(palette.tab_active, palette.tab_selected), 0.5f);
+    colors.tab_text = colors.text;
+    colors.menu_highlight = solid(or_else(palette.menu_highlight, palette.frame_hover));
+    colors.source_file = solid(or_else(palette.source_file, palette.keyword));
+    colors.header_file = solid(or_else(palette.header_file, palette.macro));
+    colors.folder = palette.folder != 0 ? mix_u32(palette.panel, palette.folder, 0.8f)
+                                        : mix_u32(palette.panel, palette.warning, 0.75f);
+    colors.folder_dark = mix_u32(palette.panel, or_else(palette.folder, palette.warning), 0.45f);
+
+    colors.keyword = solid(palette.keyword);
+    colors.type_keyword = solid(or_else(palette.type_keyword, palette.type));
+    colors.type = solid(palette.type);
+    colors.enum_type = solid(or_else(palette.enum_type, palette.type));
+    colors.enum_value = solid(or_else(palette.enum_value, palette.number));
+    colors.type_alias = solid(or_else(palette.type_alias, palette.type));
+    colors.name_space = solid(or_else(palette.name_space, palette.type));
+    colors.function = solid(palette.function);
+    colors.member_function = solid(or_else(palette.member_function, palette.function));
+    colors.variable = solid(or_else(palette.variable, text));
+    colors.member = solid(or_else(palette.member, text));
+    colors.number = solid(palette.number);
+    colors.string = solid(palette.string);
+    colors.comment = solid(or_else(palette.comment, palette.text_disabled));
+    colors.directive = solid(palette.directive);
+    colors.macro = solid(palette.macro);
+    colors.punctuation = palette.punctuation != 0 ? solid(palette.punctuation)
+                                                  : mix_u32(background, text, PUNCTUATION_MIX);
 }
 
 const ThemeColors& theme_colors()
@@ -232,11 +367,11 @@ ImU32 theme_token_color(TokenKind kind)
     switch (kind)
     {
         case TokenKind::IDENTIFIER:
-            return colors.text;
+            return colors.variable;
         case TokenKind::KEYWORD:
             return colors.keyword;
         case TokenKind::TYPE_KEYWORD:
-            return colors.type;
+            return colors.type_keyword;
         case TokenKind::NUMBER:
             return colors.number;
         case TokenKind::STRING:
@@ -278,6 +413,7 @@ static void apply_palette(const Palette& palette, ImGuiStyle& style)
     style.WindowBorderSize = 1.0f;
     style.ChildBorderSize = 1.0f;
     style.TabBorderSize = 0.0f;
+    style.ScrollbarSize = SCROLLBAR_SIZE;
 
     ImVec4* set = style.Colors;
     ImVec4 accent = rgb(palette.accent);
@@ -295,7 +431,7 @@ static void apply_palette(const Palette& palette, ImGuiStyle& style)
     set[ImGuiCol_TextDisabled] = rgb(palette.text_disabled);
     set[ImGuiCol_WindowBg] = window;
     set[ImGuiCol_ChildBg] = panel;
-    set[ImGuiCol_PopupBg] = panel;
+    set[ImGuiCol_PopupBg] = rgb(or_else(palette.menu, palette.panel));
     set[ImGuiCol_Border] = border;
     set[ImGuiCol_BorderShadow] = none;
     set[ImGuiCol_FrameBg] = frame;
@@ -306,17 +442,20 @@ static void apply_palette(const Palette& palette, ImGuiStyle& style)
     set[ImGuiCol_TitleBgCollapsed] = window;
     set[ImGuiCol_MenuBarBg] = rgb(palette.title_bar);
     set[ImGuiCol_ScrollbarBg] = none;
-    set[ImGuiCol_ScrollbarGrab] = mix(border, rgb(palette.text_disabled), SCROLLBAR_GRAB_MIX);
+    set[ImGuiCol_ScrollbarGrab] =
+        palette.scrollbar != 0 ? rgb(palette.scrollbar)
+                               : mix(border, rgb(palette.text_disabled), SCROLLBAR_GRAB_MIX);
     set[ImGuiCol_ScrollbarGrabHovered] = rgb(palette.text_disabled);
     set[ImGuiCol_ScrollbarGrabActive] = accent;
     set[ImGuiCol_CheckMark] = accent;
     set[ImGuiCol_SliderGrab] = accent;
     set[ImGuiCol_SliderGrabActive] = accent;
-    set[ImGuiCol_Button] = frame;
-    set[ImGuiCol_ButtonHovered] = hover;
+    set[ImGuiCol_Button] = rgb(or_else(palette.button, palette.frame));
+    set[ImGuiCol_ButtonHovered] = palette.button != 0 ? rgb(palette.menu_highlight) : hover;
     set[ImGuiCol_ButtonActive] = soft;
     set[ImGuiCol_Header] = soft;
     set[ImGuiCol_HeaderHovered] = hover;
+    set[ImGuiCol_TitleBgActive] = rgb(or_else(palette.tab_active, palette.window));
     set[ImGuiCol_HeaderActive] = soft;
     set[ImGuiCol_Separator] = border;
     set[ImGuiCol_SeparatorHovered] = accent;
@@ -351,4 +490,14 @@ static ImVec4 mix(ImVec4 a, ImVec4 b, float t)
 static ImU32 mix_u32(uint32_t a, uint32_t b, float t)
 {
     return ImGui::ColorConvertFloat4ToU32(mix(rgb(a), rgb(b), t));
+}
+
+static ImU32 solid(uint32_t value)
+{
+    return ImGui::ColorConvertFloat4ToU32(rgb(value));
+}
+
+static uint32_t or_else(uint32_t value, uint32_t fallback)
+{
+    return value != 0 ? value : fallback;
 }

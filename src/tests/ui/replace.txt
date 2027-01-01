@@ -7,7 +7,7 @@ wait 5
 type team_members
 wait 5
 shot {shots}/replace.bmp
-click 401 107
+click 1013 76
 settle
 expect status Replaced 4
 key escape

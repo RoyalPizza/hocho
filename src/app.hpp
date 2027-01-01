@@ -61,7 +61,8 @@ struct Pane
 {
     std::vector<CodeView> views;
     int active = -1;
-    bool is_select_wanted = false; // make the tab bar show the active one
+    bool is_select_wanted = false; // scroll the tabs to the active one
+    float tab_scroll = 0.0f;
 };
 
 struct Location
@@ -84,11 +85,11 @@ struct FindBar
     SearchOptions searched_options;
 };
 
-// A line in the list of results: a file, or one of its hits.
+// A line in the list of results.
 struct SearchRow
 {
     int file = 0;
-    int hit = -1;
+    int hit = 0;
 };
 
 struct ProjectSearch
@@ -170,8 +171,22 @@ struct ClosingQuestion
     Request request;
 };
 
+// Where things are in the title row, for Windows to ask: the window has no title bar of its own.
+struct TitleBar
+{
+    float height = 32.0f;
+    float menus_end = 0.0f;
+    float controls_start = 0.0f; // the build command and its button
+    float controls_end = 0.0f;
+    float buttons_start = 0.0f; // minimize, maximize, close
+    float button_width = 46.0f;
+    int hovered_button = -1;
+    bool is_maximized = false;
+};
+
 struct AppState
 {
+    TitleBar title_bar;
     std::string data_directory;
     Settings settings;
     Project project;
@@ -203,7 +218,6 @@ struct AppState
     ClosingQuestion closing;
     bool is_panel_shown = false;
     PanelTab panel_tab = PanelTab::OUTPUT;
-    bool is_panel_select_wanted = false;
     bool is_about_open = false;
     bool is_fold_chord = false; // Ctrl+M was pressed; the next key decides
     bool is_theme_changed = false;

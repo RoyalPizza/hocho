@@ -35,7 +35,8 @@ Follow `D:\royal-git\dev-standards`. Read them there; don't copy them here, and 
 Exceptions to the standards:
 
 - Windows only for now: `build.bat`, no `build.sh`, no platform layer.
-- Matsuri colours, but Segoe UI for the interface and JetBrains Mono for code.
+- The default theme is Sunset (10x's colours, the owner's choice), not Matsuri. Segoe UI for the interface and JetBrains Mono Medium for code.
+- Visual changes: the frame stays quieter than the code. Draw new pieces in `src/widgets.cpp`, and check all five themes.
 
 ## Build and test
 

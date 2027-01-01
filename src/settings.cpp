@@ -10,7 +10,7 @@
 
 constexpr const char* FILE_NAME = "\\settings.toml";
 constexpr size_t MAX_PROJECTS = 10;
-constexpr float MIN_FONT_SIZE = 8.0f;
+constexpr float MIN_FONT_SIZE = 6.0f;
 constexpr float MAX_FONT_SIZE = 40.0f;
 
 static std::string quote(const std::string& text);
@@ -33,14 +33,16 @@ void settings_load(Settings& settings, const std::string& directory)
     }
 
     toml_datum_t table = toml.toptab;
-    theme_from_key(read_string(table, "theme"), settings.theme);
+    theme_from_key(read_string(table, "colors"), settings.theme);
     settings.font = read_string(table, "font");
-    settings.font_size = std::clamp(read_number(table, "font_size", settings.font_size),
+    settings.font_size = std::clamp(read_number(table, "code_size", settings.font_size),
                                     MIN_FONT_SIZE, MAX_FONT_SIZE);
     settings.tree_width = read_number(table, "tree_width", settings.tree_width);
     settings.panel_height = read_number(table, "panel_height", settings.panel_height);
     toml_datum_t tree = toml_get(table, "show_files");
     settings.is_tree_shown = tree.type != TOML_BOOLEAN || tree.u.boolean;
+    toml_datum_t map = toml_get(table, "show_map");
+    settings.is_map_shown = map.type != TOML_BOOLEAN || map.u.boolean;
     toml_datum_t projects = toml_get(table, "project");
     for (int i = 0; projects.type == TOML_ARRAY && i < projects.u.arr.size; i++)
     {
@@ -67,12 +69,13 @@ bool settings_save(const Settings& settings, const std::string& directory)
 {
     char numbers[160];
     snprintf(numbers, sizeof(numbers),
-             "font_size = %.1f\ntree_width = %.1f\npanel_height = %.1f\n", settings.font_size,
+             "code_size = %.1f\ntree_width = %.1f\npanel_height = %.1f\n", settings.font_size,
              settings.tree_width, settings.panel_height);
-    std::string text = "theme = " + quote(theme_key(settings.theme)) + "\n";
+    std::string text = "colors = " + quote(theme_key(settings.theme)) + "\n";
     text += "font = " + quote(settings.font) + "\n";
     text += numbers;
     text += std::string("show_files = ") + (settings.is_tree_shown ? "true" : "false") + "\n";
+    text += std::string("show_map = ") + (settings.is_map_shown ? "true" : "false") + "\n";
     for (size_t i = 0; i < settings.projects.size() && i < MAX_PROJECTS; i++)
     {
         const RecentProject& project = settings.projects[i];

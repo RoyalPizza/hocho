@@ -6,10 +6,10 @@ open {project}/src/player.hpp
 settle
 expect tabs 2
 # the same file on both sides: an edit shows up in both, and the other cursor moves along
-click 130 14
+click 180 16
 wait 5
 shot {shots}/view_menu.bmp
-click 136 103
+click 180 122
 settle
 expect panes 2
 expect tabs 1

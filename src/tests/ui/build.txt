@@ -8,7 +8,7 @@ expect exit 2
 expect errors 1
 expect warnings 1
 expect underlined 9 5
-move 400 216
+move 420 246
 wait 40
 shot {shots}/build.bmp
 # lines above push the underlines down; editing the line takes its underline away

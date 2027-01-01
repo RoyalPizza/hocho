@@ -46,10 +46,15 @@ What and why is in [design.md](design.md). Each milestone ends with something us
 - [x] Random input with AddressSanitizer, leak checks, odd and broken files
 - [x] Autocomplete for Windows' own API
 
+## M6: Looks
+
+- [x] Sunset theme with 10x's colours, and names coloured by meaning
+- [x] Title row with menus and build button, flat tabs, code map, icon
+- [x] Find bar, search results, file picker and welcome page redone
+
 ## Later
 
 - [ ] The owner uses it for real work; fix what that turns up
-- [ ] App icon
 - [ ] Replace in the whole project
 - [ ] Settings window (the theme and code size are in the View menu; the font is in the settings file)
 - [ ] Linux and macOS
