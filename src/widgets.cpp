@@ -11,9 +11,7 @@
 constexpr float TAB_HEIGHT = 25.0f;
 constexpr float TAB_LINE = 2.0f;
 constexpr float TAB_PADDING = 11.0f;
-constexpr float BADGE_WIDTH = 16.0f;
-constexpr float BADGE_FONT_SIZE = 14.0f;
-constexpr float FOLDER_SCALE = 0.8f;
+constexpr float BADGE_WIDTH = 13.0f;
 constexpr float TAB_CROSS = 16.0f; // the room for it, and the dot of a changed file
 
 static void draw_icon(ImDrawList* draw, Icon icon, ImVec2 center, ImU32 color);
@@ -192,60 +190,31 @@ void draw_arrow(ImDrawList* draw, ImVec2 center, bool is_open)
     draw->AddPolyline(points, 3, color, 0, scaled(1.5f));
 }
 
-// A folder with its tab; an open one shows its front tipped forward.
-void draw_folder(ImDrawList* draw, ImVec2 left, bool is_open)
+void draw_folder(ImDrawList* draw, ImVec2 left)
 {
-    const ThemeColors& colors = theme_colors();
-    float unit = scaled(FOLDER_SCALE);
-    ImVec2 top(floorf(left.x), floorf(left.y - 6.0f * unit));
-    ImU32 back = is_open ? colors.folder_dark : colors.folder;
-    draw->AddRectFilled(top, ImVec2(top.x + 7.0f * unit, top.y + 4.0f * unit), back, unit);
-    draw->AddRectFilled(ImVec2(top.x, top.y + 2.0f * unit),
-                        ImVec2(top.x + 15.0f * unit, top.y + 12.0f * unit), back, unit);
-    if (is_open)
-    {
-        draw->AddQuadFilled(ImVec2(top.x + 3.0f * unit, top.y + 5.0f * unit),
-                            ImVec2(top.x + 18.0f * unit, top.y + 5.0f * unit),
-                            ImVec2(top.x + 15.0f * unit, top.y + 12.0f * unit),
-                            ImVec2(top.x, top.y + 12.0f * unit), colors.folder);
-    }
+    float unit = scaled(1.0f);
+    ImVec2 top(floorf(left.x), floorf(left.y - 5.0f * unit));
+    ImU32 color = theme_colors().folder;
+    draw->AddRectFilled(ImVec2(top.x + 3.0f * unit, top.y - unit),
+                        ImVec2(top.x + 10.0f * unit, top.y + 2.0f * unit), color, unit);
+    draw->AddRectFilled(ImVec2(top.x, top.y + unit),
+                        ImVec2(top.x + 13.0f * unit, top.y + 11.0f * unit), color);
 }
 
 void draw_badge(ImDrawList* draw, ImVec2 left, const std::string& badge)
 {
+    // A solid square with a dark edge, as in 10x: the colour says what it is
     const ThemeColors& colors = theme_colors();
-    float unit = scaled(1.0f);
-    if (badge.empty())
-    {
-        ImVec2 min(floorf(left.x + 2.0f * unit) + 0.5f, floorf(left.y - 5.0f * unit) + 0.5f);
-        draw->AddRect(min, ImVec2(min.x + 8.0f * unit, min.y + 10.0f * unit), colors.text_dim,
-                      0.0f, 0, unit);
-        return;
-    }
-
-    // The letter, and for C++ two small pluses at its top right
-    ImU32 color = badge[0] == 'H' ? colors.header_file : colors.source_file;
-    ImFont* font = ImGui::GetFont();
-    float size = scaled(BADGE_FONT_SIZE);
-    const char* letter = badge.c_str();
-    float y = floorf(left.y - size / 2.0f);
-    draw->AddText(font, size, ImVec2(floorf(left.x), y), color, letter, letter + 1);
-    if (badge.size() > 1)
-    {
-        float arm = floorf(1.5f * unit);
-        float line = std::max(1.0f, floorf(unit));
-        float x =
-            floorf(left.x + font->CalcTextSizeA(size, FLT_MAX, 0.0f, letter, letter + 1).x) + arm;
-        float middle = floorf(left.y - 2.0f * unit);
-        for (int i = 0; i < 2; i++)
-        {
-            float center = x + (float)i * (arm * 2.0f + line + unit);
-            draw->AddRectFilled(ImVec2(center - arm, middle),
-                                ImVec2(center + arm + line, middle + line), color);
-            draw->AddRectFilled(ImVec2(center, middle - arm),
-                                ImVec2(center + line, middle + arm + line), color);
-        }
-    }
+    float size = floorf(scaled(BADGE_WIDTH));
+    ImU32 color = badge.empty()     ? colors.text
+                  : badge[0] == 'H' ? colors.header_file
+                                    : colors.source_file;
+    ImVec2 min(floorf(left.x), floorf(left.y - size / 2.0f));
+    ImVec2 max(min.x + size, min.y + size);
+    float edge = std::max(1.0f, floorf(scaled(1.0f)));
+    draw->AddRectFilled(min, max, IM_COL32_BLACK);
+    draw->AddRectFilled(ImVec2(min.x + edge, min.y + edge), ImVec2(max.x - edge, max.y - edge),
+                        color);
 }
 
 float badge_width()
@@ -285,6 +254,22 @@ const char* file_badge(const std::string& extension)
         }
     }
     return "";
+}
+
+void draw_tree_arrow(ImDrawList* draw, ImVec2 center, bool is_open)
+{
+    float unit = scaled(1.0f);
+    ImU32 color = theme_colors().text;
+    if (is_open)
+    {
+        draw->AddTriangleFilled(ImVec2(center.x + 3.0f * unit, center.y - 4.0f * unit),
+                                ImVec2(center.x + 3.0f * unit, center.y + 3.5f * unit),
+                                ImVec2(center.x - 4.5f * unit, center.y + 3.5f * unit), color);
+        return;
+    }
+    draw->AddTriangleFilled(ImVec2(center.x - 2.0f * unit, center.y - 4.5f * unit),
+                            ImVec2(center.x + 2.5f * unit, center.y),
+                            ImVec2(center.x - 2.0f * unit, center.y + 4.5f * unit), color);
 }
 
 static void draw_icon(ImDrawList* draw, Icon icon, ImVec2 center, ImU32 color)

@@ -333,9 +333,7 @@ void theme_apply(Theme theme, float dpi_scale)
     colors.menu_highlight = solid(or_else(palette.menu_highlight, palette.frame_hover));
     colors.source_file = solid(or_else(palette.source_file, palette.keyword));
     colors.header_file = solid(or_else(palette.header_file, palette.macro));
-    colors.folder = palette.folder != 0 ? mix_u32(palette.panel, palette.folder, 0.8f)
-                                        : mix_u32(palette.panel, palette.warning, 0.75f);
-    colors.folder_dark = mix_u32(palette.panel, or_else(palette.folder, palette.warning), 0.45f);
+    colors.folder = solid(or_else(palette.folder, palette.warning));
 
     colors.keyword = solid(palette.keyword);
     colors.type_keyword = solid(or_else(palette.type_keyword, palette.type));

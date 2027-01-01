@@ -50,9 +50,10 @@ TabStripResult tab_strip(const char* id, const std::vector<TabItem>& items, int 
 float tab_strip_height();
 
 void draw_arrow(ImDrawList* draw, ImVec2 center, bool is_open);
-void draw_folder(ImDrawList* draw, ImVec2 left, bool is_open);
+void draw_folder(ImDrawList* draw, ImVec2 left);
+void draw_tree_arrow(ImDrawList* draw, ImVec2 center, bool is_open);
 
-// A small sign for the kind of file, from "C++", "H" and the like; a sheet of paper when empty.
+// A square in the colour of the kind of file, from "C++", "H" and the like; white when empty.
 // left is the middle of its left edge.
 void draw_badge(ImDrawList* draw, ImVec2 left, const std::string& badge);
 float badge_width();

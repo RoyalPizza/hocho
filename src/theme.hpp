@@ -38,7 +38,6 @@ struct ThemeColors
     ImU32 panel = 0;
     ImU32 row_hover = 0; // a row of a list under the mouse
     ImU32 folder = 0;
-    ImU32 folder_dark = 0; // the back of an open one
     ImU32 accent = 0;
     ImU32 error = 0;
     ImU32 warning = 0;

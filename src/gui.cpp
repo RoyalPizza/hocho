@@ -28,7 +28,7 @@ constexpr int MAX_PICKER_ITEMS = 200;
 constexpr int MAX_PATH_LETTERS = 44;
 constexpr int MAX_MATCHES = 100000;
 constexpr ImU32 CLOSE_HOVER = IM_COL32(0xC4, 0x2B, 0x1C, 255); // Windows' own red
-constexpr float TREE_ROW_SPACE = 5.0f; // above and below a file name together
+constexpr float TREE_ROW_SPACE = 3.0f; // above and below a file name together
 constexpr float TREE_INDENT = 14.0f;
 
 static Request& push_request(AppState& state, RequestKind kind);
@@ -715,26 +715,19 @@ static void draw_tree(AppState& state)
                                     scaled(1.5f));
             }
 
-            // A faint line down from each open folder this is in
-            for (int level = 0; level < row.depth; level++)
-            {
-                float line_x = floorf(min.x + padding + ((float)level + 0.5f) * indent) + 0.5f;
-                draw->AddLine(ImVec2(line_x, min.y), ImVec2(line_x, max.y), colors.border);
-            }
-
             float x = min.x + padding + (float)row.depth * indent;
             float middle = (min.y + max.y) / 2.0f;
             draw->PushClipRect(min, box_end, true);
             if (is_folder)
             {
-                draw_arrow(draw, ImVec2(x + indent / 2.0f, middle), node.is_open);
-                draw_folder(draw, ImVec2(x + indent + scaled(2.0f), middle), node.is_open);
+                draw_tree_arrow(draw, ImVec2(x + indent / 2.0f, middle), node.is_open);
+                draw_folder(draw, ImVec2(x + indent, middle));
             }
             else
             {
-                draw_badge(draw, ImVec2(x, middle), node.badge);
+                draw_badge(draw, ImVec2(x + indent, middle), node.badge);
             }
-            float text_x = x + (is_folder ? indent + scaled(19.0f) : badge_width() + scaled(5.0f));
+            float text_x = x + indent + badge_width() + scaled(5.0f);
             draw->AddText(
                 ImVec2(floorf(text_x), floorf(middle - ImGui::GetTextLineHeight() / 2.0f)),
                 colors.text, node.name.c_str());
