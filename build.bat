@@ -70,7 +70,7 @@ rc /nologo /fo %OBJ%\hocho.res src\hocho.rc
 if errorlevel 1 exit /b 1
 link /nologo %LINKCFG% /SUBSYSTEM:WINDOWS /OUT:bin\%EXE%.exe /PDB:bin\%EXE%.pdb ^
     /ILK:%OBJ%\hocho.ilk %OBJ%\*.obj %OBJ%\hocho.res ^
-    user32.lib shell32.lib ole32.lib uuid.lib dwmapi.lib d3d11.lib dxgi.lib d3dcompiler.lib
+    user32.lib advapi32.lib shell32.lib ole32.lib uuid.lib dwmapi.lib d3d11.lib dxgi.lib d3dcompiler.lib
 if errorlevel 1 exit /b 1
 echo Built bin\%EXE%.exe
 exit /b 0

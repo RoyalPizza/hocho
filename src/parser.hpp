@@ -68,7 +68,8 @@ struct FileSymbols
 {
     std::string pool;
     std::vector<Symbol> symbols;
-    std::vector<Body> bodies; // by start
+    std::vector<Body> bodies;       // by start
+    std::vector<PoolText> includes; // the names in #include
 };
 
 // A variable or parameter inside a function.

@@ -17,6 +17,7 @@ constexpr int SCORE_LOCAL = 400;
 constexpr int SCORE_MEMBER = 300;
 constexpr int SCORE_SAME_FILE = 200;
 constexpr int SCORE_PROJECT = 100;
+constexpr int SCORE_SYSTEM = 20;
 constexpr int SCORE_KEYWORD = 150;
 constexpr int SCORE_SAME_CASE = 50;
 constexpr int MIN_KEYWORD_PREFIX = 2;
@@ -295,8 +296,10 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
             bool is_method = kind == SymbolKind::FUNCTION &&
                              symbol_index_symbol(index, ref).container.len > 0 &&
                              symbol_index_symbol(index, ref).parent >= 0;
-            if (kind != SymbolKind::MEMBER && !is_method &&
-                (best.file < 0 || ref.file == own_file))
+            bool is_better_place = best.file < 0 || ref.file == own_file ||
+                                   (index.files[(size_t)best.file].is_system &&
+                                    !index.files[(size_t)ref.file].is_system);
+            if (kind != SymbolKind::MEMBER && !is_method && is_better_place)
             {
                 best = ref;
             }
@@ -305,7 +308,10 @@ void resolver_complete(const CodeContext& context, std::vector<Suggestion>& sugg
         {
             const Symbol& symbol = symbol_index_symbol(index, best);
             add_suggestion(candidates, name.text, symbol_index_text(index, best, symbol.signature),
-                           symbol.kind, best.file == own_file ? SCORE_SAME_FILE : SCORE_PROJECT,
+                           symbol.kind,
+                           best.file == own_file                      ? SCORE_SAME_FILE
+                           : index.files[(size_t)best.file].is_system ? SCORE_SYSTEM
+                                                                      : SCORE_PROJECT,
                            prefix);
         }
     }

@@ -1648,7 +1648,7 @@ static ImU32 token_color(std::string_view line, const std::vector<Token>& tokens
                   : symbol_index_find(index, line.substr((size_t)token.start, (size_t)token.len));
     if (refs != nullptr)
     {
-        SymbolKind kind = symbol_index_symbol(index, refs->front()).kind;
+        SymbolKind kind = symbol_index_symbol(index, symbol_index_best(index, *refs)).kind;
         switch (kind)
         {
             case SymbolKind::STRUCT:

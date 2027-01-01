@@ -4,6 +4,7 @@
 #include "dialogs.hpp"
 #include "log.hpp"
 #include "resolver.hpp"
+#include "system_headers.hpp"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
@@ -22,6 +23,7 @@ constexpr int MAX_SEARCH_HITS = 20000;
 constexpr size_t MAX_OUTPUT_LINES = 100000;
 constexpr size_t MAX_HISTORY = 200;
 constexpr size_t MAX_PANES = 4;
+constexpr size_t MAX_SYSTEM_HEADERS = 3000;
 constexpr size_t MAX_OPEN_ROOTS = 4; // folders
 
 static double now_ms();
@@ -36,6 +38,7 @@ static void add_tree_rows(AppState& state, const std::vector<int>& nodes, int de
 static const char* file_badge(const std::string& extension);
 static void apply_parse(AppState& state, JobResult& result);
 static void apply_search(AppState& state, JobResult& result);
+static void follow_includes(AppState& state, const FileSymbols& symbols);
 static void request_parses(AppState& state);
 static void update_build(AppState& state);
 static std::string resolve_output_path(const AppState& state, const std::string& path);
@@ -136,8 +139,19 @@ void app_update(AppState& state)
     request_parses(state);
     if (state.project_start > 0.0 && !state.files.empty() && jobs_pending() == 0)
     {
-        log_info("read %d files, %d symbols, in %.0f ms", (int)state.files.size(),
-                 state.index.symbol_count, now_ms() - state.project_start);
+        size_t system_count = 0;
+        size_t system_bytes = 0;
+        for (const IndexFile& file : state.index.files)
+        {
+            system_count += file.is_system ? file.symbols.symbols.size() : 0;
+            system_bytes += file.is_system ? file.symbols.symbols.capacity() * sizeof(Symbol) +
+                    file.symbols.pool.capacity() + file.names.capacity() * sizeof(int) +
+                    file.symbols.bodies.capacity() * sizeof(Body)
+                                           : 0;
+        }
+        log_info("read %d files, %d symbols, and %d from Windows (%d KB), %d names, in %.0f ms",
+            (int)state.files.size(), state.index.symbol_count, (int)system_count,
+            (int)(system_bytes / 1024), (int)state.index.names.size(), now_ms() - state.project_start);
         state.project_start = 0.0;
     }
     update_build(state);
@@ -354,6 +368,8 @@ static void open_project(AppState& state, const std::string& path)
         symbol_index_clear(state.index);
         state.files.clear();
         state.short_paths.clear();
+        state.system_headers.clear();
+        state.project_number++;
         state.tree.clear();
         state.tree_roots.clear();
         state.tree_rows.clear();
@@ -489,7 +505,8 @@ static void apply_file_list(AppState& state, std::vector<FileEntry>& entries)
     }
     for (const IndexFile& file : state.index.files)
     {
-        bool is_gone = !file.symbols.symbols.empty() && !present[files_key(file.path)] &&
+        bool is_gone = !file.is_system && !file.symbols.symbols.empty() &&
+                       !present[files_key(file.path)] &&
                        find_document(state, file.path) == nullptr;
         if (is_gone)
         {
@@ -520,10 +537,12 @@ static void build_tree(AppState& state)
     state.tree_roots.clear();
     std::unordered_map<std::string, int> folders;
     state.short_paths.clear();
+    state.file_names.clear();
     for (const FileEntry& entry : state.files)
     {
         std::string path = app_short_path(state, entry.path);
         state.short_paths.push_back(path);
+        state.file_names[files_key(files_name(path))] = true;
         int parent = -1;
         size_t start = 0;
         size_t slash = path.find('\\');
@@ -627,6 +646,16 @@ static const char* file_badge(const std::string& extension)
 
 static void apply_parse(AppState& state, JobResult& result)
 {
+    if (result.is_system)
+    {
+        if (result.generation == state.project_number && !result.symbols.symbols.empty())
+        {
+            follow_includes(state, result.symbols);
+            symbol_index_set_file(state.index, result.path, result.write_time,
+                                  std::move(result.symbols), true);
+        }
+        return;
+    }
     if (result.has_text)
     {
         Document* document = app_document(state, result.document_id);
@@ -643,7 +672,34 @@ static void apply_parse(AppState& state, JobResult& result)
     {
         return; // the open one is newer than the file
     }
+    follow_includes(state, result.symbols);
     symbol_index_set_file(state.index, result.path, result.write_time, std::move(result.symbols));
+}
+
+// Have the headers of Windows that a file includes read too, and those that they include.
+static void follow_includes(AppState& state, const FileSymbols& symbols)
+{
+    for (PoolText include : symbols.includes)
+    {
+        std::string name = files_key(std::string(parser_text(symbols, include)));
+        bool is_known = state.file_names.count(files_name(name)) > 0 ||
+                        state.system_headers.count(name) > 0 ||
+                        state.system_headers.size() >= MAX_SYSTEM_HEADERS;
+        if (is_known)
+        {
+            continue;
+        }
+        state.system_headers[name] = true;
+        Job job;
+        job.kind = JobKind::PARSE;
+        job.is_system = true;
+        job.generation = state.project_number;
+        job.paths = system_headers_candidates(name);
+        if (!job.paths.empty())
+        {
+            jobs_push(std::move(job));
+        }
+    }
 }
 
 // Have open files parsed again after edits, one job per file at a time.

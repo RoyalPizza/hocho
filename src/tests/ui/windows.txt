@@ -1,0 +1,23 @@
+open {project}/game.hocho
+settle
+open {project}/src/main.cpp
+settle
+key ctrl+home
+type #include <windows.h>
+key enter
+settle
+key ctrl+end
+type void test(RECT* area) {
+key enter
+settle
+type area->
+expect completion top
+type left = 1;
+key enter
+type GetClientRe
+expect completion GetClientRect
+type ct(
+expect hint WINUSERAPI BOOL WINAPI GetClientRect(_In_ HWND hWnd, _Out_ LPRECT lpRect)
+# the project's own names come first
+type 0, area); play
+expect completion player_hurt

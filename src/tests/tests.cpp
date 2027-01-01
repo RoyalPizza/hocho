@@ -413,6 +413,13 @@ static void test_parser()
     check_symbol("#if 0\n}}}}\n#endif\nint after;", "after", variable, "", "int");
     check_symbol("SOME_MACRO\nstruct Vec\n{\n    float x;\n};", "x", member, "Vec", "float");
     check_symbol("DLL_EXPORT struct Vec { float x; };", "x", member, "Vec", "float");
+    check_symbol("MIDL_INTERFACE(\"1\")\nIThing : public IUnknown\n{\npublic:\n"
+                 "    virtual HRESULT STDMETHODCALLTYPE Go(_In_ int a) = 0;\n};",
+                 "Go", function, "IThing", "HRESULT", false);
+    check_symbol("typedef struct tagR { int x; } R, NEAR *NPR, FAR *LPR;", "LPR",
+                 SymbolKind::TYPEDEF, "", "tagR");
+    check_symbol("#ifdef __cplusplus\nint a;\n#else\nint b;\n#endif\nint c;", "c", variable, "",
+                 "int");
     check_symbol("TEST(a, b) { int c; }\nint after;", "after", variable, "", "int");
     check_symbol("void broken()\n{\n    if (x) {\n\nvoid next()\n{\n}\n", "next", function, "",
                  "void");

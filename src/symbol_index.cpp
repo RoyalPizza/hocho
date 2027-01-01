@@ -18,7 +18,7 @@ void symbol_index_clear(SymbolIndex& index)
 }
 
 void symbol_index_set_file(SymbolIndex& index, const std::string& path, uint64_t write_time,
-                           FileSymbols&& symbols)
+                           FileSymbols&& symbols, bool is_system)
 {
     int file = symbol_index_file(index, path);
     if (file < 0)
@@ -57,7 +57,8 @@ void symbol_index_set_file(SymbolIndex& index, const std::string& path, uint64_t
         }
     }
     entry.names.resize((size_t)count);
-    index.symbol_count += count - (int)entry.symbols.symbols.size();
+    entry.is_system = is_system;
+    index.symbol_count += is_system ? 0 : count - (int)entry.symbols.symbols.size();
     entry.symbols = std::move(symbols);
 }
 
@@ -111,6 +112,18 @@ void symbol_index_with_prefix(const SymbolIndex& index, std::string_view prefix,
             names.push_back(id);
         }
     }
+}
+
+SymbolRef symbol_index_best(const SymbolIndex& index, const std::vector<SymbolRef>& refs)
+{
+    for (SymbolRef ref : refs)
+    {
+        if (!index.files[(size_t)ref.file].is_system)
+        {
+            return ref;
+        }
+    }
+    return refs.front();
 }
 
 const Symbol& symbol_index_symbol(const SymbolIndex& index, SymbolRef ref)

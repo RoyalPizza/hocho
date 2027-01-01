@@ -26,6 +26,7 @@ struct Branch
     int first_delta = 0;
     bool is_first = true;
     bool is_off = false; // #if 0
+    bool is_cpp = false; // #ifdef __cplusplus: its #else is for C
 };
 
 struct Parser
@@ -95,6 +96,11 @@ void parser_parse(std::string_view text, FileSymbols& file, std::vector<LexState
         symbol.name_hash = parser_hash(parser_text(file, symbol.name));
     }
     find_bodies(file);
+
+    // Kept for as long as the project is open: give back what growing left over
+    file.symbols.shrink_to_fit();
+    file.bodies.shrink_to_fit();
+    file.pool.shrink_to_fit();
 }
 
 int parser_body_at(const FileSymbols& file, int offset)
@@ -337,6 +343,13 @@ static void handle_directive(Parser& parser, std::string_view line, int line_sta
         symbol.body_end = line_start;
         parser.file->symbols.push_back(symbol);
     }
+    else if (word == "include" && has_next && tokens[first + 1].kind == TokenKind::STRING &&
+             tokens[first + 1].len > 2)
+    {
+        const Token& name = tokens[first + 1];
+        parser.file->includes.push_back(
+            add_text(parser, line.substr((size_t)name.start + 1, (size_t)name.len - 2)));
+    }
     else if (word == "if" || word == "ifdef" || word == "ifndef")
     {
         Branch branch;
@@ -344,6 +357,12 @@ static void handle_directive(Parser& parser, std::string_view line, int line_sta
         branch.depth = depth;
         branch.is_off = word == "if" && has_next && tokens.size() == first + 2 &&
                         line.substr(tokens[first + 1].start, (size_t)tokens[first + 1].len) == "0";
+        bool is_about_cpp = line.find("__cplusplus") != std::string_view::npos;
+        bool is_not = word == "ifndef" ||
+                      line.find("!defined(__cplusplus") != std::string_view::npos ||
+                      line.find("!defined (__cplusplus") != std::string_view::npos;
+        branch.is_cpp = is_about_cpp && !is_not && line.find("||") == std::string_view::npos;
+        branch.is_off = branch.is_off || (is_about_cpp && is_not);
         branches.push_back(branch);
     }
     else if (!branches.empty() &&
@@ -363,7 +382,8 @@ static void handle_directive(Parser& parser, std::string_view line, int line_sta
 static void end_branch(Parser& parser, Branch& branch, int& depth)
 {
     int delta = depth - branch.depth;
-    bool is_kept = !branch.is_off && (branch.is_first || (delta == 0 && branch.first_delta == 0));
+    bool is_kept = !branch.is_off && (branch.is_first || !branch.is_cpp) &&
+                   (branch.is_first || (delta == 0 && branch.first_delta == 0));
     if (!is_kept)
     {
         parser.tokens.resize((size_t)branch.token_count);
@@ -641,6 +661,14 @@ static void parse_declaration(Parser& parser, int parent, std::string_view type_
         return;
     }
 
+    // Name : public Base {, where a macro before it stood for struct, as in Windows' headers
+    bool is_interface = is_name(parser, start) && is(parser, start + 1, ":") &&
+                        is(parser, start + 2, "public") && start > 0;
+    if (is_interface && parse_type(parser, start, start - 1, parent, false))
+    {
+        return;
+    }
+
     bool is_typedef = token == "typedef";
     int first = is_typedef ? start + 1 : start;
 
@@ -816,8 +844,10 @@ static bool parse_type(Parser& parser, int start, int keyword, int parent, bool 
             parser.file->symbols[index].type = add_text(parser, token_text(parser, base));
         }
         parser.file->symbols[index].signature =
-            add_text(parser, std::string(token_text(parser, keyword)) + " " +
-                                 std::string(token_text(parser, name)));
+            add_text(parser, std::string(parser.tokens[keyword].kind == TokenKind::KEYWORD
+                                             ? token_text(parser, keyword)
+                                             : std::string_view("struct")) +
+                                 " " + std::string(token_text(parser, name)));
     }
 
     parser.i = open + 1;
@@ -905,7 +935,14 @@ static void parse_declarators(Parser& parser, int start, int parent, PoolText ty
         {
             return;
         }
-        if (is_expected && is_name(parser, i))
+        bool is_macro =
+            is_name(parser, i) && (is(parser, i + 1, "*") || is_name(parser, i + 1)) &&
+            token.find_first_of("abcdefghijklmnopqrstuvwxyz") == std::string_view::npos;
+        if (is_macro)
+        {
+            parser.i++; // as in NEAR *NPRECT
+        }
+        else if (is_expected && is_name(parser, i))
         {
             bool is_own_name = is_typedef && token == parser_text(*parser.file, type);
             if (!is_own_name)
@@ -1277,7 +1314,8 @@ static bool is_attribute(std::string_view word)
     return word == "__declspec" || word == "__attribute__" || word == "alignas" ||
            word == "decltype" || word == "explicit" || word == "noexcept" || word == "requires" ||
            word == "CALLBACK" || word == "WINAPI" || word == "APIENTRY" || word == "__stdcall" ||
-           word == "__cdecl" || word == "STDMETHODCALLTYPE";
+           word == "__cdecl" || word == "STDMETHODCALLTYPE" || word == "FAR" || word == "NEAR" ||
+           word == "CONST";
 }
 
 // Where a name with its Struct:: before it starts.

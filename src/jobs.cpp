@@ -188,7 +188,8 @@ static bool take_job(Job& job)
 static bool is_current(const Job& job)
 {
     AcquireSRWLockShared(&queue_lock);
-    bool is_wanted = job.has_text || job.generation >= queue.generations[(size_t)job.kind];
+    bool is_wanted =
+        job.has_text || job.is_system || job.generation >= queue.generations[(size_t)job.kind];
     ReleaseSRWLockShared(&queue_lock);
     return is_wanted;
 }
@@ -210,6 +211,11 @@ static void run_job(const Job& job, JobResult& result)
         case JobKind::PARSE:
         {
             result.path = job.paths[0];
+            result.is_system = job.is_system;
+            for (size_t i = 1; i < job.paths.size() && files_write_time(result.path) == 0; i++)
+            {
+                result.path = job.paths[i];
+            }
             result.has_text = job.has_text;
             result.version = job.version;
             result.write_time = files_write_time(result.path);

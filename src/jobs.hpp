@@ -31,6 +31,7 @@ struct Job
     int version = 0;
     size_t change_count = 0; // edits that are in it
     int document_id = 0;
+    bool is_system = false; // PARSE: paths are places to look for one of Windows' headers
 
     std::string needle;
     SearchOptions options;
@@ -55,6 +56,7 @@ struct JobResult
     int version = 0;
     size_t change_count = 0;
     int document_id = 0;
+    bool is_system = false;
     std::vector<Fold> folds;
     std::vector<LexState> line_states;
 

@@ -13,6 +13,7 @@
 
 #include <array>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 // Everything the app knows, and what it can do. The interface (gui.cpp) reads the state and
@@ -182,6 +183,9 @@ struct AppState
     std::vector<int> tree_roots;
     std::vector<TreeRow> tree_rows; // what is visible with the folders open as they are
     SymbolIndex index;
+    std::unordered_map<std::string, bool> file_names;     // of the project, lower case, no folder
+    std::unordered_map<std::string, bool> system_headers; // asked for, by name in #include
+    int project_number = 0;                               // goes up with every other project
 
     std::vector<Document*> documents; // from document_create
     int next_document_id = 1;
