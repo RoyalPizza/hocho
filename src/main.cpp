@@ -42,7 +42,8 @@ constexpr int ICON_ID = 1;          // in hocho.rc
 constexpr UINT SWAP_CHAIN_FLAGS = DXGI_SWAP_CHAIN_FLAG_FRAME_LATENCY_WAITABLE_OBJECT;
 constexpr DWORD MAX_FRAME_WAIT = 100; // ms
 constexpr float BASE_DPI = 96.0f;
-constexpr int FONT_ID = 2;                    // in hocho.rc
+constexpr int FONT_ID = 2; // in hocho.rc
+constexpr int LICENSE_IDS[] = { 3, 4, 5 };
 constexpr int ACTIVE_FRAMES = 3;              // drawn after an event, so everything settles
 constexpr DWORD BLINK_MILLISECONDS = 250;     // redraws while the cursor blinks
 constexpr double BLINK_STOP_SECONDS = 11.0;   // without input; then it sleeps
@@ -97,6 +98,7 @@ static bool create_target();
 static void destroy_target();
 static void apply_theme(Theme theme);
 static void load_fonts(AppState& state);
+static void load_licenses(AppState& state);
 static void* map_font(const wchar_t* name, size_t& size);
 static void handle_window_changes();
 static void wait_for_events(const AppState& state, int& active_frames, double last_event);
@@ -139,6 +141,7 @@ int WINAPI WinMain(HINSTANCE, HINSTANCE, LPSTR, int)
         return 1;
     }
     load_fonts(state);
+    load_licenses(state);
     dialogs_set_parent(window.is_driven ? nullptr : window.hwnd);
     app_init(state, options.path);
 #ifdef HOCHO_TOOLS
@@ -720,6 +723,21 @@ static void load_fonts(AppState& state)
     {
         atlas->AddFontFromMemoryTTF(window.japanese_data, (int)japanese_size, INTERFACE_FONT_SIZE,
                                     &merged);
+    }
+}
+
+static void load_licenses(AppState& state)
+{
+    for (int id : LICENSE_IDS)
+    {
+        HRSRC resource = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
+        HGLOBAL loaded = resource != nullptr ? LoadResource(nullptr, resource) : nullptr;
+        const char* text = loaded != nullptr ? (const char*)LockResource(loaded) : nullptr;
+        if (text != nullptr)
+        {
+            state.licenses.append(text, SizeofResource(nullptr, resource));
+            state.licenses += "\n\n";
+        }
     }
 }
 

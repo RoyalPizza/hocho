@@ -1,22 +1,43 @@
+// Windows resources, built into the exe. build.bat runs rc.exe from the repo root with /I src, so
+// file paths here are relative to the repo root.
+
+#include <windows.h>
+
 #include "version.hpp"
 
-1 ICON "..\\assets\\hocho.ico" // drawn by tools/make_icon.py
+// Explorer and the taskbar show it, and the window uses it. Drawn by tools/make_icon.py.
+1 ICON "assets\\hocho.ico"
 
-// 2: the code font (FONT_ID in main.cpp)
-2 10 "..\\assets\\JetBrainsMono-Medium.ttf"
+// The code font, and the licenses shown in the About window (the IDs are in main.cpp).
+2 RCDATA "assets\\JetBrainsMono-Medium.ttf"
+3 RCDATA "licenses\\imgui.txt"
+4 RCDATA "licenses\\tomlc17.txt"
+5 RCDATA "licenses\\JetBrainsMono-OFL.txt"
 
-1 VERSIONINFO
-FILEVERSION APP_VERSION_NUMBERS
-PRODUCTVERSION APP_VERSION_NUMBERS
+// Modern Windows dialogs, no admin, Windows 10/11, per-monitor DPI, long paths.
+CREATEPROCESS_MANIFEST_RESOURCE_ID RT_MANIFEST "src\\app.manifest"
+
+// File properties > Details. Task Manager shows FileDescription as the name.
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+PRODUCTVERSION VERSION_MAJOR, VERSION_MINOR, VERSION_PATCH, 0
+FILEFLAGSMASK VS_FFI_FILEFLAGSMASK
+FILEFLAGS 0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+FILESUBTYPE VFT2_UNKNOWN
 BEGIN
     BLOCK "StringFileInfo"
     BEGIN
-        BLOCK "040904b0"
+        BLOCK "040904B0"
         BEGIN
+            VALUE "CompanyName", "RoyalPizza"
             VALUE "FileDescription", "Hocho code editor"
-            VALUE "FileVersion", APP_VERSION
+            VALUE "FileVersion", VERSION_TEXT
+            VALUE "InternalName", "Hocho"
+            VALUE "OriginalFilename", "hocho.exe"
             VALUE "ProductName", "Hocho"
-            VALUE "ProductVersion", APP_VERSION
+            VALUE "ProductVersion", VERSION_TEXT
         END
     END
     BLOCK "VarFileInfo"

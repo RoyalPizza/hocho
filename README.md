@@ -49,6 +49,11 @@ Measured in a release build on one desktop PC. Key presses are from the key to t
 Version 0.1.0: everything planned for the first version works, but it is new and little used. See
 [Tasks](docs/TASKS.md).
 
+## Download
+
+Get `hocho.exe` from the [latest release](https://github.com/RoyalPizza/hocho/releases/latest). It is
+one file: nothing to install. It isn't signed, so Windows may warn about an unknown publisher.
+
 ## Requirements
 
 - Windows 10 or 11

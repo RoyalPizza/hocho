@@ -1766,15 +1766,16 @@ static void draw_about(AppState& state)
     if (ImGui::BeginPopupModal(
             TITLE, nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings))
     {
-        ImGui::TextUnformatted("Hocho " APP_VERSION);
-        ImGui::TextUnformatted("A small, fast code editor for C and C++.");
+        ImGui::TextUnformatted("Hocho " VERSION_TEXT);
+        ImGui::TextUnformatted("A small, fast code editor for C and C++, by RoyalPizza.");
+        ImGui::TextLinkOpenURL("github.com/RoyalPizza/hocho",
+                               "https://github.com/RoyalPizza/hocho");
         ImGui::Dummy(ImVec2(0.0f, scaled(6.0f)));
-        ImGui::TextDisabled("JetBrains Mono: Copyright 2020 The JetBrains Mono Project Authors,\n"
-                            "SIL Open Font License 1.1\n"
-                            "Dear ImGui: Copyright (c) 2014-2026 Omar Cornut, MIT License\n"
-                            "tomlc17: Copyright (c) 2024-2026 CK Tan, MIT License\n"
-                            "The full texts are in the licenses folder.");
-        ImGui::Dummy(ImVec2(0.0f, scaled(6.0f)));
+        ImGui::TextDisabled("Built with Dear ImGui, tomlc17 and JetBrains Mono. Their licenses:");
+        ImGui::BeginChild("##licenses", ImVec2(scaled(600.0f), scaled(260.0f)),
+                          ImGuiChildFlags_Borders);
+        ImGui::TextUnformatted(state.licenses.c_str());
+        ImGui::EndChild();
         if (ImGui::Button("Close") || ImGui::IsKeyPressed(ImGuiKey_Escape, false))
         {
             state.is_about_open = false;

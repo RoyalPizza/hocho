@@ -66,9 +66,9 @@ if errorlevel 1 exit /b 1
 rem A running exe can't be overwritten, but it can be renamed: Hocho can build itself
 if exist bin\%EXE%.old.exe del /q bin\%EXE%.old.exe >nul 2>nul
 if exist bin\%EXE%.exe move /y bin\%EXE%.exe bin\%EXE%.old.exe >nul 2>nul
-rc /nologo /fo %OBJ%\hocho.res src\hocho.rc
+rc /nologo /i src /fo %OBJ%\hocho.res src\hocho.rc
 if errorlevel 1 exit /b 1
-link /nologo %LINKCFG% /SUBSYSTEM:WINDOWS /OUT:bin\%EXE%.exe /PDB:bin\%EXE%.pdb ^
+link /nologo %LINKCFG% /SUBSYSTEM:WINDOWS /MANIFEST:NO /OUT:bin\%EXE%.exe /PDB:bin\%EXE%.pdb ^
     /ILK:%OBJ%\hocho.ilk %OBJ%\*.obj %OBJ%\hocho.res ^
     user32.lib advapi32.lib shell32.lib ole32.lib uuid.lib dwmapi.lib d3d11.lib dxgi.lib d3dcompiler.lib
 if errorlevel 1 exit /b 1
