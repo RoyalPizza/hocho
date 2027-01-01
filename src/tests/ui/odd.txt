@@ -1,0 +1,65 @@
+open {project}/odd/empty.cpp
+settle
+expect lines 1
+key ctrl+end
+key down
+key up
+key backspace
+key delete
+type x
+key ctrl+s
+settle
+expect disk x
+open {project}/odd/zeros.cpp
+settle
+key ctrl+end
+key ctrl+home
+repeat 30 key shift+right
+key ctrl+a
+shot {shots}/zeros.bmp
+open {project}/odd/latin1.cpp
+settle
+expect lines 2
+key end
+type x
+key backspace
+key ctrl+s
+settle
+open {project}/odd/utf16.cpp
+settle
+expect status utf16.cpp is UTF-16. Hocho only edits UTF-8 files.
+expect file latin1.cpp
+open {project}/odd/mac.cpp
+settle
+expect lines 1
+open {project}/odd/readonly.cpp
+settle
+type x
+key ctrl+s
+settle
+expect status Can't write {project}\odd\readonly.cpp
+expect modified yes
+key ctrl+z
+expect modified no
+# a file deleted by another program stays open, and saving brings it back
+open {project}/odd/mixed.cpp
+settle
+remove {project}/odd/mixed.cpp
+settle
+expect file mixed.cpp
+type y
+key ctrl+s
+settle
+expect disk yint a;
+open {project}/odd/nothing.cpp
+settle
+expect status Can't open {project}\odd\nothing.cpp
+open {project}/odd/broken.hocho
+settle
+open {project}/odd/missing.hocho
+settle
+expect status 
+key f12
+settle
+expect exit 1
+shot {shots}/missing.bmp

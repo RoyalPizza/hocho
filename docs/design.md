@@ -124,7 +124,17 @@ What makes C++ hard, and what we do:
 | Overloads | List them all, best match first |
 | Templates | Know their names and members. Don't work out what they produce |
 | `auto` | Follow the initializer, when it is a simple expression |
+| Windows' headers aren't in the project | Follow `#include` into the newest Windows SDK on this PC |
 | The standard library isn't in the project | A short built-in list of members for the common containers |
+
+Windows' headers are read in the background after the project's own files. Their names rank below the
+project's, and they aren't in the file list or searches. For `windows.h` and Direct3D that is about
+120,000 names and 50 MB, the most memory anything here takes.
+
+How an edit stays cheap in a huge file: nothing that grows with the file happens on a key press.
+Line starts are kept in a gap buffer, so an edit moves none of them. The symbols aren't moved either:
+the document remembers the range edited since the last parse, and places are translated. Files over
+1 MB are parsed again only in a pause of typing.
 
 Testing: a command-line program runs the parser over real code (Dear ImGui and the owner's own
 projects), to check what it finds and how fast. Broken and cut-off input must never crash it.
@@ -165,6 +175,7 @@ Every feature is weighed against these. Measured in a release build:
 | `jobs` | Background threads: listing, parsing, searching |
 | `build_process`, `build_output` | Runs commands; reads errors from what they print |
 | `driver` | Plays test scripts against the window |
+| `system_headers` | Finds the Windows SDK |
 | `files`, `dialogs`, `settings`, `theme`, `log` | As in the other apps |
 
 `text_buffer`, `lexer`, `parser`, `symbol_index`, `resolver`, `project` and `search` don't include

@@ -16,6 +16,7 @@
 //   monkey <count> <seed> (random keys and clicks, checking that all stays in order)
 //   close, split          (the active file, without asking)
 //   memory <name>         (note how much is in use)
+//   remove <path>         (delete a file as another program would)
 //   expect <what> <value>  with what: file line column text modified tabs panes errors
 //                          warnings exit status selection underlined hits completion hint
 //                          folded picked disk rows lines

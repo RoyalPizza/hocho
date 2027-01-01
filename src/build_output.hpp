@@ -17,10 +17,11 @@ struct OutputLine
 {
     std::string text;
     OutputKind kind = OutputKind::PLAIN;
-    std::string path;    // as printed; empty if the line names no place
-    int line = -1;       // from 0
-    int column = -1;     // from 0, or -1
-    std::string message; // what comes after the place
+    std::string path;         // as printed; empty if the line names no place
+    int line = -1;            // from 0
+    int column = -1;          // from 0, or -1
+    std::string message;      // what comes after the place
+    bool is_repeated = false; // the same as one before it
 };
 
 // Read one line of output. Colour codes are taken out.

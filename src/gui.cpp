@@ -533,6 +533,13 @@ static void draw_tree(AppState& state)
     ImGui::BeginChild("##rows");
     draw = ImGui::GetWindowDrawList();
     width = ImGui::GetContentRegionAvail().x;
+    if (state.files.empty() && jobs_pending() == 0)
+    {
+        ImGui::SetCursorPosX(padding);
+        ImGui::PushTextWrapPos(width - padding);
+        ImGui::TextDisabled("No files found. Check folders and extensions in the project file.");
+        ImGui::PopTextWrapPos();
+    }
     ImGuiListClipper clipper;
     clipper.Begin((int)state.tree_rows.size(), row_height);
     while (clipper.Step())

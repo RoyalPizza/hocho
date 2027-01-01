@@ -114,6 +114,8 @@ struct BuildState
 {
     std::string command; // the name of the one that ran last
     std::vector<OutputLine> lines;
+    std::unordered_map<std::string, std::string> paths; // full ones, by what was printed
+    std::unordered_map<std::string, bool> seen;         // errors, by place and message
     int error_count = 0;
     int warning_count = 0;
     bool is_running = false;

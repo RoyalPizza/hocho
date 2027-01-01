@@ -43,6 +43,8 @@ Exceptions to the standards:
 - `build.bat test`: unit tests, in `src/tests/tests.cpp`. Add one with every parser or resolver fix.
 - `python src/tests/run_ui.py [name]`: UI scripts in `src/tests/ui`; commands are described in `src/driver.hpp`. Pictures go to `obj/ui/shots`: look at them after visual changes.
 - `bin\hocho.exe --profile report.txt` measures start and key press time. `--data <folder>` keeps tests away from the owner's settings; always use it.
+- `build.bat asan`, then `run_ui.py --asan [--monkeys 1 20]`: after changes to `text_buffer`, `document`, `code_view`, `parser` or `resolver`.
+- `python src/tests/bench.py [name]`: after changes that could cost speed; needs a release build. A typical key press must stay under 1 ms, also in the million-line file. `--save` sets the numbers it compares with.
 - After editing, run `clang-format -i` on the changed files in `src/`.
 - After every change, build and run both test suites; they must pass.
 - The version is only in `src/version.hpp`.

@@ -72,6 +72,13 @@ def make_data() -> None:
                                       "utf-8")
     make_project("files1000", 1000, 300)
     make_project("files10000", 10000, 100)
+    errors = [f"src\\file{i % 50}.cpp({i + 1}): error C2065: 'x{i}': undeclared identifier" for i in range(20_000)]
+    errors += [f"tenthousand.cpp({i % 9000 + 1},5): warning C4100: unused {i}" for i in range(5000)]
+    (DATA / "errors.txt").write_text("\n".join(errors) + "\n", "utf-8")
+    (DATA / "flood.hocho").write_text("folders = [\"files1000\"]\n[[command]]\nname = \"Flood\"\n"
+                                      "run = \"type million.cpp & type errors.txt\"\n", "utf-8")
+    (DATA / "errors.hocho").write_text("folders = [\"files1000\"]\n[[command]]\nname = \"Errors\"\n"
+                                       "run = \"type errors.txt\"\n", "utf-8")
     (DATA / "ready").write_text("")
 
 

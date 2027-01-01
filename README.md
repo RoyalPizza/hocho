@@ -13,6 +13,8 @@ A hocho (包丁) is a Japanese kitchen knife: one sharp tool for one job.
 - One exe of about 1.4 MB. No CPU use while idle.
 - Its own lexer, parser and symbol index for C and C++: colouring, folding, go to definition,
   autocomplete and parameter hints. No language server and no compile database.
+- Knows Windows' own API too: the headers a project includes are read from the installed Windows
+  SDK, for about 50 MB of memory.
 - Named build commands per project. Output appears as it is printed, errors can be clicked, and the
   last build's errors and warnings are underlined in the code.
 - Go to a file by typing part of its name. Find in a file or the whole project, replace in a file.
@@ -24,15 +26,18 @@ to the wrong place.
 
 ## Speed
 
-Measured in a release build on one desktop PC, with a project of about 860,000 lines (ten copies of
-Dear ImGui):
+Measured in a release build on one desktop PC. Key presses are from the key to the finished frame.
 
 | What | Time |
 | --- | --- |
-| Start to first frame | 50 to 70 ms |
-| A key press, to the finished frame | 0.2 ms typical |
-| Reading and indexing the whole project, files cached by Windows | 71 ms |
-| Finding text in the whole project | 17 ms |
+| Start to first frame | 40 ms |
+| A key press in a file of 10,000 lines | 0.1 to 0.2 ms typical |
+| A key press in a file of 1,000,000 lines | 0.1 to 0.3 ms typical, 5 ms at worst |
+| Opening a file of 1,000,000 lines | 35 ms |
+| Reading and indexing a project of 860,000 lines, cached by Windows | 92 ms |
+| Finding text in all of it | 10 ms |
+
+`python src/tests/bench.py` runs these and others.
 
 ## Status
 
@@ -85,8 +90,13 @@ Settings are in `%APPDATA%\Hocho\settings.toml`.
 - `build.bat test`: the parts without a window.
 - `python src/tests/run_ui.py`: plays scripts of keys and clicks against the real window. Needs a
   build first.
+- `build.bat asan`, then the same with `--asan`: with AddressSanitizer. `--monkeys 1 20` plays random
+  input instead of the scripts.
+- `python src/tests/bench.py`: times large files and projects, and checks for leaks. Needs a release
+  build.
 - `build.bat parse`, then `bin\hocho_parse.exe <folder>`: what the parser finds in a folder, and how
-  fast. `--list` prints every symbol, `--fuzz` feeds it damaged files.
+  fast. `--list` prints every symbol, `--fuzz` feeds it damaged files,
+  and `--members` counts how many `a.b` autocomplete would have known.
 
 ## Docs
 

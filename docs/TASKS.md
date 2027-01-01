@@ -39,6 +39,13 @@ What and why is in [design.md](design.md). Each milestone ends with something us
 - [x] `resolver`: members after `.`, `->` and `::`
 - [x] Parameter hints while typing a call
 
+## M5: Hardening
+
+- [x] File list with badges for C, C++, H and H++ instead of extensions
+- [x] Benchmarks on a million-line file and projects of 1,000 and 10,000 files
+- [x] Random input with AddressSanitizer, leak checks, odd and broken files
+- [x] Autocomplete for Windows' own API
+
 ## Later
 
 - [ ] The owner uses it for real work; fix what that turns up

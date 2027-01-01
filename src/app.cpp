@@ -42,7 +42,7 @@ static void follow_includes(AppState& state, const FileSymbols& symbols);
 static void request_parses(AppState& state);
 static void update_build(AppState& state);
 static std::string resolve_output_path(const AppState& state, const std::string& path);
-static void attach_diagnostics(const AppState& state, Document& document);
+static void attach_diagnostics(const AppState& state, Document& document, size_t first_line);
 static Document* find_document(AppState& state, const std::string& path);
 static bool open_file(AppState& state, const std::string& path);
 static void go_to(AppState& state, const Request& request);
@@ -145,13 +145,15 @@ void app_update(AppState& state)
         {
             system_count += file.is_system ? file.symbols.symbols.size() : 0;
             system_bytes += file.is_system ? file.symbols.symbols.capacity() * sizeof(Symbol) +
-                    file.symbols.pool.capacity() + file.names.capacity() * sizeof(int) +
-                    file.symbols.bodies.capacity() * sizeof(Body)
+                                                 file.symbols.pool.capacity() +
+                                                 file.names.capacity() * sizeof(int) +
+                                                 file.symbols.bodies.capacity() * sizeof(Body)
                                            : 0;
         }
         log_info("read %d files, %d symbols, and %d from Windows (%d KB), %d names, in %.0f ms",
-            (int)state.files.size(), state.index.symbol_count, (int)system_count,
-            (int)(system_bytes / 1024), (int)state.index.names.size(), now_ms() - state.project_start);
+                 (int)state.files.size(), state.index.symbol_count, (int)system_count,
+                 (int)(system_bytes / 1024), (int)state.index.names.size(),
+                 now_ms() - state.project_start);
         state.project_start = 0.0;
     }
     update_build(state);
@@ -773,7 +775,7 @@ static bool open_file(AppState& state, const std::string& path)
             document_destroy(document);
             return false;
         }
-        attach_diagnostics(state, *document);
+        attach_diagnostics(state, *document, 0);
         state.documents.push_back(document);
     }
 
@@ -1076,6 +1078,7 @@ static void update_build(AppState& state)
     bool is_finished = build_process_take_finished(exit_code);
     std::vector<std::string> lines;
     build_process_take_lines(lines);
+    size_t first_new = build.lines.size();
     for (const std::string& text : lines)
     {
         if (build.lines.size() >= MAX_OUTPUT_LINES)
@@ -1085,22 +1088,33 @@ static void update_build(AppState& state)
         OutputLine line = build_output_parse(text);
         if (!line.path.empty())
         {
-            line.path = resolve_output_path(state, line.path);
+            auto known = build.paths.find(line.path);
+            if (known == build.paths.end())
+            {
+                known =
+                    build.paths.insert({ line.path, resolve_output_path(state, line.path) }).first;
+            }
+            line.path = known->second;
         }
         build.error_count += line.kind == OutputKind::FAILURE ? 1 : 0;
         build.warning_count += line.kind == OutputKind::WARNING ? 1 : 0;
+        if (line.kind != OutputKind::PLAIN && !line.path.empty())
+        {
+            // An error in a header comes once per file that includes it
+            std::string key = line.path + "|" + std::to_string(line.line) + "|" + line.message;
+            line.is_repeated = build.seen.count(key) > 0;
+            build.seen[key] = true;
+        }
         build.lines.push_back(std::move(line));
     }
-    if (!lines.empty())
+    for (Document* document : state.documents)
     {
-        for (Document* document : state.documents)
-        {
-            attach_diagnostics(state, *document);
-        }
+        attach_diagnostics(state, *document, first_new);
     }
     if (is_finished)
     {
         build.is_running = false;
+        build.seen.clear();
         build.exit_code = exit_code;
         build.duration = now_ms() - build.start_time;
         app_on_activate(state); // the build may have written files
@@ -1136,31 +1150,20 @@ static std::string resolve_output_path(const AppState& state, const std::string&
 
 // Underline what the last build said about this file. Lines edited since then are left alone:
 // they were cleared, and only a file that hasn't changed since gets them again.
-static void attach_diagnostics(const AppState& state, Document& document)
+static void attach_diagnostics(const AppState& state, Document& document, size_t first_line)
 {
     if (!state.build.is_running && text_buffer_is_modified(document.buffer))
     {
         return;
     }
-    document.diagnostics.clear();
     std::string key = files_key(document.path);
-    for (const OutputLine& line : state.build.lines)
+    for (size_t i = first_line; i < state.build.lines.size(); i++)
     {
-        bool is_here = line.kind != OutputKind::PLAIN && line.line >= 0 &&
-                       files_key(line.path) == key &&
+        const OutputLine& line = state.build.lines[i];
+        bool is_here = line.kind != OutputKind::PLAIN && !line.is_repeated && line.line >= 0 &&
+                       line.path.size() == key.size() && files_key(line.path) == key &&
                        line.line < text_buffer_line_count(document.buffer);
-        if (!is_here)
-        {
-            continue;
-        }
-        // An error in a header comes once per file that includes it
-        bool is_known = false;
-        for (const Diagnostic& diagnostic : document.diagnostics)
-        {
-            is_known =
-                is_known || (diagnostic.line == line.line && diagnostic.message == line.message);
-        }
-        if (!is_known)
+        if (is_here)
         {
             document.diagnostics.push_back(
                 { line.line, line.column, line.kind == OutputKind::FAILURE, line.message });

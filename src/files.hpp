@@ -18,6 +18,9 @@ bool files_read(const std::string& path, std::string& content);
 // Returns false if it can't be written; the old content is then still there.
 bool files_write(const std::string& path, std::string_view content);
 
+// Delete a file. Returns false if it can't be.
+bool files_remove(const std::string& path);
+
 // The time the file was last written, or 0 if it doesn't exist.
 uint64_t files_write_time(const std::string& path);
 

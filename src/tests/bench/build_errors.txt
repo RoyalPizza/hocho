@@ -1,0 +1,17 @@
+open {data}/errors.hocho
+settle
+open {data}/tenthousand.cpp
+settle
+measure a build with 25000 errors and warnings
+key f12
+settle
+done
+expect errors 20000
+measure page through them
+key ctrl+home
+repeat 40 key pagedown
+done
+measure type above them
+key ctrl+home
+type int counter = 1;
+done

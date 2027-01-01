@@ -87,6 +87,11 @@ bool files_write(const std::string& path, std::string_view content)
     return write_bytes(wide, content);
 }
 
+bool files_remove(const std::string& path)
+{
+    return DeleteFileW(files_to_wide(path).c_str()) != 0;
+}
+
 uint64_t files_write_time(const std::string& path)
 {
     WIN32_FILE_ATTRIBUTE_DATA data = {};

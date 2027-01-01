@@ -8,8 +8,10 @@ described in src/driver.hpp.
 
     python src/tests/run_ui.py --asan --monkeys 10 30     random input with seeds 10 to 29
 """
+import os
 import pathlib
 import shutil
+import stat
 import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -21,9 +23,32 @@ TIMEOUT_SECONDS = 60
 EXE = "hocho_asan.exe" if "--asan" in sys.argv else "hocho.exe"
 
 
+def make_odd_files(folder: pathlib.Path) -> None:
+    """Files that don't belong in a repository as they are."""
+    folder.mkdir()
+    (folder / "empty.cpp").write_bytes(b"")
+    (folder / "zeros.cpp").write_bytes(bytes(range(256)) * 20)
+    (folder / "latin1.cpp").write_bytes(b"int caf\xe9; // \xff\xfe\n\xc3")
+    (folder / "utf16.cpp").write_bytes("int a;\n".encode("utf-16"))
+    (folder / "mac.cpp").write_bytes(b"int a;\rint b;\r")
+    (folder / "mixed.cpp").write_bytes(b"int a;\r\nint b;\nint c;\r\n")
+    (folder / "crlf.cpp").write_bytes(b"int a;\r\nint b;\r\n")
+    (folder / "readonly.cpp").write_bytes(b"int a;\n")
+    os.chmod(folder / "readonly.cpp", stat.S_IREAD)
+    (folder / "broken.hocho").write_bytes(b"folders = [\n")
+    (folder / "missing.hocho").write_bytes(
+        b'folders = ["nowhere"]\n[[command]]\nname = "Nothing"\nrun = "no_such_program"\n')
+
+
+def remove(path: str) -> None:
+    os.chmod(path, stat.S_IWRITE)
+    os.unlink(path)
+
+
 def run(script: pathlib.Path) -> tuple[str, bool, str]:
     folder = OUTPUT / script.stem
     shutil.copytree(SCRIPTS / "project", folder / "project")
+    make_odd_files(folder / "project" / "odd")
     text = script.read_text(encoding="utf-8")
     text = text.replace("{project}", str(folder / "project"))
     text = text.replace("{shots}", str(OUTPUT / "shots"))
@@ -45,7 +70,8 @@ def run(script: pathlib.Path) -> tuple[str, bool, str]:
 def main() -> int:
     names = [n for n in sys.argv[1:] if not n.startswith("--")]
     scripts = [s for s in sorted(SCRIPTS.glob("*.txt")) if not names or s.stem in names]
-    shutil.rmtree(OUTPUT, ignore_errors=True)
+    if OUTPUT.exists():
+        shutil.rmtree(OUTPUT, onexc=lambda _, path, __: remove(path))
     if "--monkeys" in sys.argv:
         first, last = names[-2:]
         text = (SCRIPTS / "monkey1.txt").read_text(encoding="utf-8")

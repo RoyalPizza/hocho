@@ -1,0 +1,13 @@
+open {data}/flood.hocho
+settle
+open {data}/tenthousand.cpp
+settle
+measure a build that prints a million lines
+key f12
+settle
+done
+memory after it
+measure type afterwards
+key ctrl+end
+type int counter = 1;
+done

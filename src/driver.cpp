@@ -310,6 +310,11 @@ static void run_line(AppState& state, const std::string& line)
                  (double)memory.PrivateUsage / 1e6, handles);
         driver.report += line_text;
     }
+    else if (command == "remove")
+    {
+        files_remove(files_absolute("", rest));
+        app_on_activate(state);
+    }
     else if (command == "expect")
     {
         expect(state, rest);
